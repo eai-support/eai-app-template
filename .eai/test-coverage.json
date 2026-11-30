@@ -15,7 +15,7 @@
         },
         {
           "id": "source-unknown-eai-managed-deployment",
-          "description": "CLI and Gofer apps build one immutable linux/amd64 OCI artifact, submit nonce-bound GitHub OIDC evidence from the validated eai-generated environment for exact source-unknown or reviewed CLI-generated authority, distinguish a configured handoff from persisted pending work, and verify scoped runtime readiness without requiring an unconfigured NCB workflow.",
+          "description": "CLI and Gofer apps build one immutable linux/amd64 OCI artifact, submit nonce-bound GitHub OIDC evidence from the validated eai-generated environment for exact source-unknown or reviewed CLI-generated authority, distinguish a configured handoff from persisted pending work, and verify scoped runtime readiness without requiring an unconfigured NCB workflow. The inline handoff step validates the collector’s canonical decimal artifact ID before comparing it to the integral HTTP receipt.",
           "owned_paths": [
             ".eai/test-coverage.json",
             ".specify-pro/specs/3503-eai-managed-deploy/**",
@@ -221,10 +221,15 @@
         },
         {
           "id": "generated-app-cross-platform-portability",
-          "description": "Portable project filenames, lockfile-preserving cleanup and fresh install/build/local health checks on macOS, Windows and Linux.",
+          "description": "Portable project filenames, safecrlf-compatible scaffold text, exact Windows launcher bytes through raw Git provider publication, lockfile-preserving cleanup and fresh install/build/local health checks on macOS, Windows and Linux.",
           "ci_only": true,
           "owned_paths": [
             ".gitattributes",
+            ".lintstagedrc",
+            ".lintstagedrc.js",
+            ".prettierignore",
+            ".prettierrc.json",
+            "jest.setup.js",
             ".github/workflows/ci.yml",
             "package.json",
             "scripts/check-portability.mjs",
@@ -246,6 +251,36 @@
             "portability (ubuntu-latest)",
             "portability (macos-latest)",
             "portability (windows-latest)"
+          ],
+          "required_cross_service_surfaces": [],
+          "required_deployed_contracts": []
+        },
+        {
+          "id": "template-auth-setup-and-chromium",
+          "description": "Build/import and anonymous use remain available without auth. Actual sign-in requests reject missing/placeholder configuration before Entra redirection, with local setup guidance and configured base-path preservation. Matching Playwright 1.65.1 Chromium smoke retains actual Linux runner image and architecture.",
+          "owned_paths": [
+            "src/auth.ts",
+            "src/lib/auth-configuration.ts",
+            "src/app/api/auth/[...nextauth]/**",
+            "src/app/auth/error/page.tsx",
+            "package.json",
+            "package-lock.json",
+            ".github/workflows/ci.yml",
+            "playwright.config.ts",
+            "README.md",
+            "tests/e2e/platform-readiness.spec.ts",
+            "tests/business-scenarios/starter-app.spec.ts"
+          ],
+          "required_repo_tests": [
+            "src/lib/auth-configuration.test.ts",
+            "src/app/api/auth/[...nextauth]/route.test.ts",
+            "tests/e2e/platform-readiness.spec.ts",
+            "tests/business-scenarios/starter-app.spec.ts"
+          ],
+          "required_ci_checks": [
+            "validate",
+            "chromium (ubuntu-26.04, x64)",
+            "chromium (ubuntu-latest, x64)"
           ],
           "required_cross_service_surfaces": [],
           "required_deployed_contracts": []

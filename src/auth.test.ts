@@ -18,7 +18,7 @@ describe('Entra auth compatibility', () => {
   let config: NextAuthConfig;
   let fetchMock: jest.Mock;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       ENTRA_TENANT_ID: 'tenant-id',
@@ -29,7 +29,7 @@ describe('Entra auth compatibility', () => {
       AUTH_DEFAULT_TOKEN_EXPIRY: '3600',
       AUTH_SESSION_MAX_AGE: '86400',
     };
-    require('./auth');
+    await import('./auth');
     config = jest.mocked(NextAuth).mock.calls[0][0] as NextAuthConfig;
   });
 
