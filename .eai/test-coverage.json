@@ -284,6 +284,27 @@
           ],
           "required_cross_service_surfaces": [],
           "required_deployed_contracts": []
+        },
+        {
+          "id": "template-base-path-favicon",
+          "description": "The starter page serves the default favicon at its own app base path. Generated workflows can supply a tenant logo.",
+          "owned_paths": [
+            "src/app/favicon.ico",
+            "src/lib/generated-workflow/document-metadata.ts",
+            "playwright.config.ts",
+            ".github/workflows/ci.yml"
+          ],
+          "required_repo_tests": [
+            "src/lib/generated-workflow/document-metadata.test.ts",
+            "tests/default-favicon.test.ts",
+            "tests/business-scenarios/starter-app.spec.ts"
+          ],
+          "required_ci_checks": [
+            "validate",
+            "chromium (ubuntu-26.04, x64)",
+            "chromium (ubuntu-latest, x64)"
+          ],
+          "required_cross_service_surfaces": []
         }
       ]
     }
