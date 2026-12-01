@@ -94,6 +94,7 @@ jobs:
           npm ci --omit=dev --include=optional
           npm run start:prod -- --help
           npm run test:local-start
+          npm run test:local-start -- --production-alias
 
   portability:
     name: portability (${{ matrix.os }})

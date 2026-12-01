@@ -14,7 +14,8 @@ configured base paths, deterministic Object Types and managed deployment.
 - `npm run build:object-types` generates Object Types; `npm run build` builds Next.js.
 - `npm audit --omit=dev --audit-level=high` checks production dependencies.
 - After `npm run build`, run `npm ci --omit=dev --include=optional`
-  and `npm run test:local-start` to check production startup.
+  then `npm run test:local-start` and
+  `npm run test:local-start -- --production-alias` to check both production entry points.
 
 ## Contracts
 

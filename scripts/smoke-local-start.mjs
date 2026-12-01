@@ -7,7 +7,10 @@ reservation.listen(0, '127.0.0.1');
 await once(reservation, 'listening');
 const port = reservation.address().port;
 await new Promise((resolve, reject) => reservation.close(error => error ? reject(error) : resolve()));
-const child = spawn(process.execPath, ['scripts/start-local-production.mjs'], {
+const args = process.argv.includes('--production-alias')
+  ? ['scripts/start-production.mjs', '--production-env-file', '--hostname', '127.0.0.1', '--port', String(port)]
+  : ['scripts/start-local-production.mjs'];
+const child = spawn(process.execPath, args, {
   stdio: 'inherit', env: { ...process.env, NODE_ENV: 'production', HOSTNAME: '127.0.0.1', PORT: String(port) },
 });
 const exited = once(child, 'exit');
