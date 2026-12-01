@@ -5,6 +5,15 @@
       "intentional_skipped_tests": [],
       "features": [
         {
+          "id": "starter-landing-dom-props",
+          "description": "The starter loads its demo content without React unknown DOM prop warnings or uncaught browser errors.",
+          "owned_paths": ["tests/business-scenarios/starter-app.spec.ts"],
+          "required_repo_tests": ["tests/business-scenarios/starter-app.spec.ts"],
+          "required_ci_checks": ["chromium (ubuntu-26.04, x64)", "chromium (ubuntu-latest, x64)"],
+          "required_cross_service_surfaces": [],
+          "required_deployed_contracts": []
+        },
+        {
           "id": "object-type-relationship-targets",
           "description": "Expose explicit relationship target authoring metadata and preserve it in generated Object Type JSON, with provision-before-seed and deliberate legacy migration guidance.",
           "owned_paths": ["src/eai.config/object-types.ts", "scripts/generate-object-types-json.mjs", "tests/generate-object-types-json.test.mjs", "README.md", "docs/cli/commands.md"],

@@ -14,6 +14,7 @@ No CLI/Infra pin change or application deployment.
 - AC-4: Ubuntu installs optional CSS bindings and checks their presence.
 - AC-5: Main's auth, artifact-ID and workflow compatibility tests pass.
 - AC-6: Exact Core tarball bytes are published before claiming remote readiness.
+- AC-7: The starter renders its welcome content without React unknown DOM prop warnings in Chromium (#3651).
 
 ## Verification
 npm ci; production audit; typecheck; Next build; Jest auth tests;

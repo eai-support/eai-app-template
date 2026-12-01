@@ -73,7 +73,7 @@
     "predev:prod": "npm run check:portability"
   },
   "dependencies": {
-    "@enterpriseaigroup/core": "3.2.1",
+    "@enterpriseaigroup/core": "3.2.2",
     "@enterpriseaigroup/demo": "1.0.107",
     "@hookform/resolvers": "^5.0.1",
     "@next/env": "15.5.29",
