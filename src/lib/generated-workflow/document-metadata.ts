@@ -10,12 +10,12 @@ export function generatedWorkflowDocumentMetadata(
     return {
       title: 'EAI App Template',
       description: 'Enterprise AI application template',
-      icons: { icon: '/favicon.ico' },
     };
   }
 
   const { binding, branding } = resolution.runtime;
   const brandName = branding?.displayName;
+  const logoDataUrl = branding?.logoDataUrl;
   const appName = binding.workflowTemplate.title;
   const title = brandName ?? appName;
   return {
@@ -23,6 +23,6 @@ export function generatedWorkflowDocumentMetadata(
     description: brandName
       ? `${appName} workflow for ${brandName}`
       : `${appName} workflow`,
-    icons: { icon: branding?.logoDataUrl ?? '/favicon.ico' },
+    ...(logoDataUrl ? { icons: { icon: logoDataUrl } } : {}),
   };
 }
