@@ -230,7 +230,7 @@
         },
         {
           "id": "generated-app-cross-platform-portability",
-          "description": "Portable project filenames, safecrlf-compatible scaffold text, exact Windows launcher bytes through raw Git provider publication, lockfile-preserving cleanup and fresh install/build/local health checks on macOS, Windows and Linux.",
+          "description": "Portable project filenames, safecrlf-compatible scaffold text, exact Windows launcher bytes through raw Git provider publication, lockfile-preserving cleanup and fresh install, build and local health checks. Linux validation also checks startup after a production-only install.",
           "ci_only": true,
           "owned_paths": [
             ".gitattributes",
@@ -239,6 +239,7 @@
             ".prettierignore",
             ".prettierrc.json",
             "jest.setup.js",
+            ".husky/install.mjs",
             ".github/workflows/ci.yml",
             "package.json",
             "scripts/check-portability.mjs",
@@ -249,11 +250,13 @@
             "run.ps1",
             "run.bat",
             "tests/cross-platform-lifecycle.test.mjs",
-            "scripts/start-local-production.mjs"
+            "scripts/start-local-production.mjs",
+            "scripts/start-production.mjs"
           ],
           "required_repo_tests": [
             "tests/portability.test.mjs",
-            "tests/cross-platform-lifecycle.test.mjs"
+            "tests/cross-platform-lifecycle.test.mjs",
+            "scripts/smoke-local-start.mjs"
           ],
           "required_ci_checks": [
             "validate",
@@ -266,7 +269,7 @@
         },
         {
           "id": "template-auth-setup-and-chromium",
-          "description": "Build/import and anonymous use remain available without auth. Actual sign-in requests reject missing/placeholder configuration before Entra redirection, with local setup guidance and configured base-path preservation. Matching Playwright 1.65.1 Chromium smoke retains actual Linux runner image and architecture.",
+          "description": "Build/import and anonymous use remain available without auth. Actual sign-in requests reject missing/placeholder configuration before Entra redirection, with local setup guidance and configured base-path preservation. A controlled Entra fixture verifies configured sign-in and the session through the Auth.js handlers. Matching Playwright 1.65.1 Chromium smoke retains actual Linux runner image and architecture.",
           "owned_paths": [
             "src/auth.ts",
             "src/lib/auth-configuration.ts",
@@ -283,6 +286,7 @@
           "required_repo_tests": [
             "src/lib/auth-configuration.test.ts",
             "src/app/api/auth/[...nextauth]/route.test.ts",
+            "src/app/api/auth/[...nextauth]/sign-in.integration.test.ts",
             "tests/e2e/platform-readiness.spec.ts",
             "tests/business-scenarios/starter-app.spec.ts"
           ],

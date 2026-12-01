@@ -13,6 +13,8 @@ configured base paths, deterministic Object Types and managed deployment.
 - `npm run test:portability` and `npm run test:source-unknown-evidence` run Node tests.
 - `npm run build:object-types` generates Object Types; `npm run build` builds Next.js.
 - `npm audit --omit=dev --audit-level=high` checks production dependencies.
+- After `npm run build`, run `npm ci --omit=dev --include=optional`
+  and `npm run test:local-start` to check production startup.
 
 ## Contracts
 

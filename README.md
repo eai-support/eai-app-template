@@ -350,6 +350,14 @@ The `@enterpriseaigroup/*` packages are served from a public registry. The inclu
 @enterpriseaigroup:registry=https://enterpriseaigroup.github.io/enterpriseai-packages/registry
 ```
 
+### Migrating existing apps to Zod 4
+
+When adopting the new dependency pins in a Zod 3 app, replace reads of
+`error.errors` with `error.issues`. Update a schema and its nested validators
+to the same major version before composing them.
+For an incremental migration, import legacy validators from `zod/v3` and
+continue composing them with Zod 3 until their consumers move to Zod 4.
+
 ## Tech Stack
 
 - **Framework**: Next.js 15+ with App Router

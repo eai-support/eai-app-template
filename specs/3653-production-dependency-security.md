@@ -15,6 +15,9 @@ No CLI/Infra pin change or application deployment.
 - AC-5: Main's auth, artifact-ID and workflow compatibility tests pass.
 - AC-6: Exact Core tarball bytes are published before claiming remote readiness.
 - AC-7: The starter renders its welcome content without React unknown DOM prop warnings in Chromium (#3651).
+- AC-8: A production-only install completes and the built standalone server starts.
+- AC-9: The Auth.js handlers complete Entra sign-in at an app base path and expose a browser-safe session.
+- AC-10: Existing app adopters have Zod 3 to 4 migration guidance.
 
 ## Verification
 npm ci; production audit; typecheck; Next build; Jest auth tests;

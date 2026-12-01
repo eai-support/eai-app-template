@@ -89,6 +89,12 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Verify production-only install and startup
+        run: |
+          npm ci --omit=dev --include=optional
+          npm run start:prod -- --help
+          npm run test:local-start
+
   portability:
     name: portability (${{ matrix.os }})
     strategy:
