@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: eai-app-template-ci-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -23,10 +23,10 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -100,8 +100,8 @@ jobs:
     env:
       CYPRESS_INSTALL_BINARY: '0'
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -129,8 +129,8 @@ jobs:
     env:
       CYPRESS_INSTALL_BINARY: '0'
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -141,13 +141,42 @@ jobs:
           test "$(uname -m)" = x86_64
       - name: Fresh dependency install
         run: npm ci
+      - name: Cache Chromium
+        id: chromium-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Cache Next.js browser builds
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .next/cache
+          key: next-browser-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-browser-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}-
       - name: Install Chromium and Linux dependencies
-        run: npx playwright install --with-deps chromium
+        env:
+          CHROMIUM_CACHE_HIT: ${{ steps.chromium-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CHROMIUM_CACHE_HIT" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
       - name: Browser smoke
         run: npm run test:e2e -- --project=chromium
+      - name: Browser smoke at an app base path
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3107/favicon-smoke
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/favicon-smoke
+        run: >-
+          npm run test:playwright --
+          tests/business-scenarios/starter-app.spec.ts
+          --project=chromium
+          --output=test-results/favicon-smoke
       - name: Retain browser and runner evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: chromium-${{ matrix.os }}-x64
           path: |

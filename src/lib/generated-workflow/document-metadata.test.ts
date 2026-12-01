@@ -31,20 +31,19 @@ describe('generated workflow document metadata', () => {
           },
         },
       }),
-    ).toEqual({
+    ).toStrictEqual({
       title: 'Google',
       description: 'Birthday bash workflow for Google',
       icons: { icon: 'data:image/png;base64,cHVibGljLWxvZ28=' },
     });
   });
 
-  it('keeps generic metadata only for the unconfigured template workspace', () => {
+  it('lets the unconfigured template use the default icon file', () => {
     expect(
       generatedWorkflowDocumentMetadata({ status: 'unconfigured' }),
-    ).toEqual({
+    ).toStrictEqual({
       title: 'EAI App Template',
       description: 'Enterprise AI application template',
-      icons: { icon: '/favicon.ico' },
     });
   });
 
@@ -59,10 +58,9 @@ describe('generated workflow document metadata', () => {
           snapshot: { steps: [] },
         },
       }),
-    ).toEqual({
+    ).toStrictEqual({
       title: 'Birthday bash',
       description: 'Birthday bash workflow',
-      icons: { icon: '/favicon.ico' },
     });
   });
 });
