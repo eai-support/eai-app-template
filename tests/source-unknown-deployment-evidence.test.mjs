@@ -35,7 +35,7 @@ const currentWorkflowFixtureRelativePath =
 const canonicalDigest =
   'bce4e34fe5c47377e6a679966a37257d944cd00ccf3c15b4ba437f144ed559ed';
 const currentWorkflowDigest =
-  'b7ac4161edf235bbcf6bc31bd74891dbd13908a9e6a15029ea5448d16a34b77d';
+  '6428b6320fb4130dc0d21bccf073385e55f783ee608b834fbc8eec7823e448d2';
 const generatedDigest =
   '77d4951b3e6852ead73cef8b9e8901e3de774f9aca70f71cc0c932c13903ff32';
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -1535,7 +1535,7 @@ test('workflow sends OIDC evidence directly to the canonical PublicAPI route', (
   );
   assert.match(handoffJob, /GITHUB_TOKEN: \$\{\{ github\.token \}\}/);
   assert.match(handoffJob, /^      actions: read$/m);
-  assert.match(workflow, /npm ci --ignore-scripts/);
+  assert.match(workflow, /npm ci --include=dev --include=optional --ignore-scripts/);
   assert.doesNotMatch(workflow, /> \.npmrc|>> \.npmrc/);
   assert.match(workflow, /include-hidden-files: true/);
   assert.match(workflow, /actions\/attest-build-provenance@[a-f0-9]{40}/);

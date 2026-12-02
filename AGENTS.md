@@ -1,15 +1,33 @@
-# Agent Instructions
+# EAI App Template — Agent Instructions
 
-## Plan before code (non-negotiable)
+## Role
 
-Before writing feature code, run the EAI `plan-before-code` skill (source:
-`enterpriseaigroup/eai-stack` `.claude/skills/plan-before-code/`; available in the
-EAI Repos workspace for Claude Code, Codex, and Copilot `/plan-feature`). It is
-required for new features, screens, or routes; cross-cutting contract changes;
-tenant, auth, role, or region logic; and work spanning two or more repos.
+Node 24 / Next.js application template. Shared runtime packages come from
+enterpriseai-packages. Preserve Entra authentication, server-side tokens,
+configured base paths, deterministic Object Types and managed deployment.
 
-The plan lives at `.specify-pro/specs/<feature>/plan.md`, or
-`.specify/specs/<feature>/plan.md` in repos that use Gofer, and needs dated
-Product and CEO approval of the 80:20 MVP scope before implementation. PR bodies carry
-`Plan: <path or URL>` or `Plan: exempt — <reason>`; the `plan-gate` workflow
-checks this. Policy: tech-docs `docs/how-to/how-we-work/plan-before-code.md`.
+## Commands
+
+- Install with `npm ci --include=dev --include=optional`.
+- `npm run typecheck` checks TypeScript; `npm run test:unit:ci` runs Jest.
+- `npm run test:portability` and `npm run test:source-unknown-evidence` run Node tests.
+- `npm run build:object-types` generates Object Types; `npm run build` builds Next.js.
+- `npm audit --omit=dev --audit-level=high` checks production dependencies.
+- After `npm run build`, run `npm ci --omit=dev --include=optional`
+  then `npm run test:local-start` and
+  `npm run test:local-start -- --production-alias` to check both production entry points.
+
+## Contracts
+
+- Keep bearer tokens server-side behind the BFF and regional PublicAPI.
+- Keep the current managed workflow fixture and its reviewed digest synchronized.
+- Ubuntu builds include optional native CSS packages and verify their presence.
+- Retain audit JSON and fail on high/critical findings or registry errors.
+- Feature tests belong here; update `.eai/test-coverage.json` for changed contracts.
+- Use `specs/<issue>-<slug>.md` (at most 60 lines), not new ceremony artifacts.
+
+## Release
+
+See `specs/3653-production-dependency-security.md` for the dependency patch.
+Template release and CLI/Infra pin promotion are separate reviewed steps.
+Do not infer a package publication or application deployment from a green PR.
