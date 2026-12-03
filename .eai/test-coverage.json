@@ -318,6 +318,41 @@
             "chromium (ubuntu-latest, x64)"
           ],
           "required_cross_service_surfaces": []
+        },
+        {
+          "id": "company-sign-in-for-apps",
+          "description": "Issues2025#3796: email-first company sign-in through the app's own app-only token (per-address limit, 30 s cache, fail closed), surfaced COMPANY_SIGN_IN_REQUIRED and no-workspace messages, and EAI_TENANT_MODE=group routing by the workspace session resolve returns, with a picker and a re-checked httpOnly choice, never the vendor's NEXT_PUBLIC_EAI_TENANT_ID.",
+          "owned_paths": [
+            "src/lib/platform/app-token.ts",
+            "src/lib/platform/company-sign-in.ts",
+            "src/lib/platform/tenant-mode.ts",
+            "src/lib/platform/session-resolve.ts",
+            "src/app/api/auth/company-route/**",
+            "src/app/api/eai/workspace/**",
+            "src/app/api/eai/[[...rest]]/handler.ts",
+            "src/components/company-sign-in/**",
+            "src/components/workspace/**",
+            "src/app/page.tsx",
+            "src/app/home-client.tsx",
+            "eai.runtime.json",
+            "specs/3796-apps-sso-template.md"
+          ],
+          "required_repo_tests": [
+            "src/lib/platform/app-token.test.ts",
+            "src/app/api/auth/company-route/route.test.ts",
+            "src/components/company-sign-in/company-sign-in-form.test.tsx",
+            "src/lib/platform/session-resolve.test.ts",
+            "src/app/api/eai/[[...rest]]/route.test.ts",
+            "src/app/api/eai/workspace/route.test.ts",
+            "src/components/workspace/workspace-gate.test.tsx",
+            "src/hooks/useResources.test.tsx",
+            "src/app/page.test.tsx",
+            "src/app/home-client.test.tsx",
+            "src/lib/platform/runtime-contract.test.ts"
+          ],
+          "required_ci_checks": ["validate"],
+          "required_cross_service_surfaces": ["backend", "eai-cli"],
+          "required_deployed_contracts": []
         }
       ]
     }

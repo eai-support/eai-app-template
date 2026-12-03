@@ -11,6 +11,7 @@ configured base paths, deterministic Object Types and managed deployment.
 - Install with `npm ci --include=dev --include=optional`.
 - `npm run typecheck` checks TypeScript; `npm run test:unit:ci` runs Jest.
 - `npm run test:portability` and `npm run test:source-unknown-evidence` run Node tests.
+- `npm run eai:config:validate` checks `eai.runtime.json` and the deployment contract.
 - `npm run build:object-types` generates Object Types; `npm run build` builds Next.js.
 - `npm audit --omit=dev --audit-level=high` checks production dependencies.
 - After `npm run build`, run `npm ci --omit=dev --include=optional`
@@ -20,6 +21,11 @@ configured base paths, deterministic Object Types and managed deployment.
 ## Contracts
 
 - Keep bearer tokens server-side behind the BFF and regional PublicAPI.
+- Only `EAI_TENANT_MODE=group` selects group mode: routing then uses the workspace
+  session resolve returns, never `NEXT_PUBLIC_EAI_TENANT_ID` (hosted apps set it to
+  the vendor's). `EAI_COMPANY_SIGN_IN_ENABLED=true` turns on email-first company
+  sign-in; its lookup is the only app-only PublicAPI call
+  (`specs/3796-apps-sso-template.md`).
 - Keep the current managed workflow fixture and its reviewed digest synchronized.
 - Ubuntu builds include optional native CSS packages and verify their presence.
 - Retain audit JSON and fail on high/critical findings or registry errors.
