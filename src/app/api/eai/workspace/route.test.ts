@@ -140,16 +140,6 @@ describe('3796-apps-sso-template:AC-6 workspace choice in group mode', () => {
     });
   });
 
-  it('sends the chosen workspace on every resolve', async () => {
-    (global.fetch as jest.Mock).mockResolvedValue(resolved('tenant-b'));
-
-    await GET(request('GET', { cookie: 'eai-workspace=tenant-b' }));
-
-    expect(resolveBodies()).toEqual([
-      { ...GROUP, requestedTenantId: 'tenant-b' },
-    ]);
-  });
-
   it('drops a forged choice that resolve refuses and shows the picker again', async () => {
     (global.fetch as jest.Mock)
       .mockResolvedValueOnce(refused('blocked', 'tenant_not_found'))

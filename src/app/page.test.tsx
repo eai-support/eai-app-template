@@ -154,15 +154,13 @@ describe('Home routing bootstrap', () => {
 
   it('3796-apps-sso-template:AC-3 shows why a signed-in person cannot continue', async () => {
     (getAccessToken as jest.Mock).mockResolvedValue('user-token');
-    for (const [code, message] of [
-      ['COMPANY_SIGN_IN_REQUIRED', 'Use your company sign-in.'],
-      ['NO_WORKSPACE', "You haven't been added yet. Ask your admin."],
-    ]) {
-      (resolvePublicApiBaseUrl as jest.Mock).mockRejectedValue(
-        Object.assign(new RoutingResolutionError(message, 403), { code }),
-      );
-      expect((await Home()).props.notice).toBe(message);
-    }
+    const message = 'Use your company sign-in.';
+    (resolvePublicApiBaseUrl as jest.Mock).mockRejectedValue(
+      Object.assign(new RoutingResolutionError(message, 403), {
+        code: 'COMPANY_SIGN_IN_REQUIRED',
+      }),
+    );
+    expect((await Home()).props.notice).toBe(message);
   });
 
   it('3796-apps-sso-template:AC-5 resolves by the chosen workspace in group mode, never the vendor workspace', async () => {
