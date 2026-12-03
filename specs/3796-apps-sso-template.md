@@ -14,7 +14,10 @@ settings, both off by default: `EAI_COMPANY_SIGN_IN_ENABLED` (`true` only) and
   `GET /v4/platform/company-sign-in/route?domain=` with the app's own app-only
   token, sending only the domain. A company domain signs in with `domain_hint` +
   `login_hint`; any other with `login_hint` only. 20 distinct domains a minute
-  per client address (IPv6 by /64); definite answers reused for 30 s. When
+  per client address: only the `x-forwarded-for` entry the ingress appended
+  (`EAI_TRUSTED_PROXY_COUNT` hops from the right, default 1; IPv6 by /64),
+  never caller-set headers; no such entry → one shared bucket. Definite
+  answers reused for 30 s. When
   PublicAPI cannot answer: 503, and nothing goes to the ordinary sign-in.
   Neither email nor domain is logged. Switched off: 404 and today's sign-in.
 - AC-2: The app-only token uses the app's existing `ENTRA_CLIENT_ID`/
@@ -35,7 +38,7 @@ settings, both off by default: `EAI_COMPANY_SIGN_IN_ENABLED` (`true` only) and
   `POST /api/eai/workspace`, which stores it (httpOnly cookie) only after
   resolve confirms it. A forged or stale choice is refused, cleared, and the
   picker shows again. The template hooks use the resolved workspace.
-- AC-7: `eai.runtime.json` declares both settings in `environment.optional`.
+- AC-7: `eai.runtime.json` declares the settings in `environment.optional`.
 
 ## Contracts other PRs must match
 - PublicAPI PC-1: app-only tokens admitted to `GET …/company-sign-in/route`,

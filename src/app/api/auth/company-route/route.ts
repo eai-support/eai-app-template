@@ -37,13 +37,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!email) return reply(422, { error: 'COMPANY_SIGN_IN_EMAIL_INVALID' });
   const domain = email.slice(email.lastIndexOf('@') + 1);
 
-  const address = clientAddressKey(request.headers);
-  if (!address) {
-    // Hosted apps always have one; refusing here would stop every sign-in.
-    console.error(
-      JSON.stringify({ event: 'company_sign_in_lookup_no_client_address' }),
-    );
-  } else if (!lookupAllowed(address, domain)) {
+  if (!lookupAllowed(clientAddressKey(request.headers), domain)) {
     return reply(429, { error: 'COMPANY_SIGN_IN_RATE_LIMITED' });
   }
 

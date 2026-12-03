@@ -80,8 +80,8 @@ export async function GET(request: Request): Promise<Response> {
 
   const selected = readWorkspaceCookie(request.headers);
   const choice = await resolveChoice(request, accessToken, selected);
-  if (selected && choice?.status === 'selection_required') {
-    // The stored choice was refused: forget it and let PublicAPI decide afresh.
+  if (selected && choice?.status !== 'resolved') {
+    // The stored choice did not resolve: forget it and let PublicAPI decide afresh.
     const fresh = await resolveChoice(request, accessToken, undefined);
     return fresh
       ? reply(200, fresh, workspaceCookieHeader(null))

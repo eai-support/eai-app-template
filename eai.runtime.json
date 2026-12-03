@@ -39,7 +39,11 @@
       "AUTH_URL",
       "AUTH_TRUST_HOST"
     ],
-    "optional": ["EAI_COMPANY_SIGN_IN_ENABLED", "EAI_TENANT_MODE"],
+    "optional": [
+      "EAI_COMPANY_SIGN_IN_ENABLED",
+      "EAI_TENANT_MODE",
+      "EAI_TRUSTED_PROXY_COUNT"
+    ],
     "tenantKeyPattern": {
       "keysEnv": "TENANT_KEYS",
       "tenantIdEnv": "TENANT_{KEY}_ID",

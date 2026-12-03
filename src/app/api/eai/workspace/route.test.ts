@@ -54,7 +54,12 @@ function refused(status: 'selection_required' | 'blocked', reason: string) {
       productAllowed: false,
       routingMode: status,
       reason,
-      candidateTenants: reason === 'no_tenants' ? [] : TWO_WORKSPACES,
+      candidateTenants: [
+        'tenant_not_found',
+        'tenant_selection_required',
+      ].includes(reason)
+        ? TWO_WORKSPACES
+        : [],
     }),
   };
 }
@@ -164,6 +169,30 @@ describe('3796-apps-sso-template:AC-6 workspace choice in group mode', () => {
     });
     expect(resolveBodies()).toEqual([
       { ...GROUP, requestedTenantId: 'someone-elses' },
+      GROUP,
+    ]);
+  });
+
+  it('drops a stored choice that resolve blocks for any other reason, and resolves afresh', async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce(
+        refused('blocked', 'product_not_enabled_in_region'),
+      )
+      .mockResolvedValueOnce(resolved('tenant-a'));
+
+    const response = await GET(
+      request('GET', { cookie: 'eai-workspace=tenant-b' }),
+    );
+
+    expect(response.headers.get('set-cookie')).toMatch(
+      /^eai-workspace=; .*Max-Age=0/,
+    );
+    await expect(response.json()).resolves.toEqual({
+      status: 'resolved',
+      activeTenantId: 'tenant-a',
+    });
+    expect(resolveBodies()).toEqual([
+      { ...GROUP, requestedTenantId: 'tenant-b' },
       GROUP,
     ]);
   });

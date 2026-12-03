@@ -33,6 +33,7 @@ describe('eai.runtime.json', () => {
     expect(contract.environment.optional).toEqual([
       'EAI_COMPANY_SIGN_IN_ENABLED',
       'EAI_TENANT_MODE',
+      'EAI_TRUSTED_PROXY_COUNT',
     ]);
     expect(contract.secrets.required).toEqual(
       expect.arrayContaining(['AUTH_SECRET', 'ENTRA_CLIENT_SECRET']),

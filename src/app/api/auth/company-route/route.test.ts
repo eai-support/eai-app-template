@@ -5,12 +5,18 @@ jest.mock('@/lib/platform/app-token', () => ({
   getPublicApiAppToken: () => mockGetAppToken(),
 }));
 
-function request(email: unknown, address = '203.0.113.7') {
+function request(
+  email: unknown,
+  address = '203.0.113.7',
+  extraHeaders: Record<string, string> = {},
+) {
   return new Request('https://app.test/api/auth/company-route', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
+      // The browser may send anything left of the entry the ingress appends.
       'x-forwarded-for': `198.51.100.1, ${address}`,
+      ...extraHeaders,
     },
     body: JSON.stringify({ email }),
   });
@@ -103,15 +109,81 @@ describe('3796-apps-sso-template:AC-1 company sign-in lookup BFF', () => {
     );
   });
 
-  it('counts IPv6 clients by their /64 and IPv4-mapped clients by their IPv4', async () => {
-    const { clientAddressKey } = await import('@/lib/platform/company-sign-in');
-    const key = (value: string) =>
-      clientAddressKey(new Headers({ 'x-forwarded-for': value }));
+  it('does not open a fresh bucket for a forged x-azure-socketip, x-real-ip or left-most x-forwarded-for entry', async () => {
+    const { POST } = await loadRoute();
+    const real = '203.0.113.7';
 
+    for (let index = 0; index < 20; index += 1) {
+      const forged = `192.0.2.${index + 1}`;
+      const response = await POST(
+        new Request('https://app.test/api/auth/company-route', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-azure-socketip': forged,
+            'x-real-ip': forged,
+            'x-forwarded-for': `${forged}, ${real}`,
+          },
+          body: JSON.stringify({ email: `a@domain${index}.com` }),
+        }),
+      );
+      expect(response.status).toBe(200);
+    }
+    const blocked = await POST(
+      request('a@domain20.com', real, {
+        'x-azure-socketip': '192.0.2.200',
+        'x-real-ip': '192.0.2.200',
+      }),
+    );
+    expect(blocked.status).toBe(429);
+  });
+
+  it('puts requests without a trustworthy address in one shared bucket', async () => {
+    const { POST } = await loadRoute();
+    const noAddress = (email: string, forged: string) =>
+      new Request('https://app.test/api/auth/company-route', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-azure-socketip': forged,
+          'x-real-ip': forged,
+        },
+        body: JSON.stringify({ email }),
+      });
+
+    for (let index = 0; index < 20; index += 1) {
+      expect(
+        (await POST(noAddress(`a@domain${index}.com`, `192.0.2.${index}`)))
+          .status,
+      ).toBe(200);
+    }
+    expect((await POST(noAddress('a@domain20.com', '192.0.2.99'))).status).toBe(
+      429,
+    );
+    expect(
+      (await POST(request('a@domain20.com', 'not-an-address'))).status,
+    ).toBe(429);
+  });
+
+  it('counts by the entry the trusted ingress added, IPv6 by its /64', async () => {
+    const { clientAddressKey } = await import('@/lib/platform/company-sign-in');
+    const key = (value: string, env: Record<string, string> = {}) =>
+      clientAddressKey(new Headers({ 'x-forwarded-for': value }), env);
+
+    expect(key('192.0.2.1, 203.0.113.7')).toBe('203.0.113.7');
     expect(key('2001:db8:1:2:aaaa::1')).toBe('2001:db8:1:2::/64');
     expect(key('2001:db8:1:2:bbbb::2')).toBe('2001:db8:1:2::/64');
     expect(key('::ffff:192.0.2.9')).toBe('192.0.2.9');
-    expect(key('not-an-address')).toBeNull();
+    expect(key('not-an-address')).toBe('untrusted');
+    // Behind one more trusted proxy (for example Front Door) the client is one hop further left.
+    const twoHops = { EAI_TRUSTED_PROXY_COUNT: '2' };
+    expect(key('192.0.2.1, 203.0.113.7, 198.51.100.9', twoHops)).toBe(
+      '203.0.113.7',
+    );
+    expect(key('198.51.100.9', twoHops)).toBe('untrusted');
+    expect(
+      key('192.0.2.1, 203.0.113.7', { EAI_TRUSTED_PROXY_COUNT: 'x' }),
+    ).toBe('203.0.113.7');
   });
 
   it('fails closed when PublicAPI cannot answer, and never caches that', async () => {
@@ -127,10 +199,16 @@ describe('3796-apps-sso-template:AC-1 company sign-in lookup BFF', () => {
     await expect(first.json()).resolves.toEqual({
       error: 'COMPANY_SIGN_IN_UNAVAILABLE',
     });
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      json: async () => ({ error: 'COMPANY_SIGN_IN_UNAVAILABLE' }),
+    });
+    expect((await POST(request('a@contoso.com'))).status).toBe(503);
 
     mockGetAppToken.mockRejectedValue(new Error('App token is not configured'));
     expect((await POST(request('a@contoso.com'))).status).toBe(503);
-    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalledTimes(2);
   });
 
   it('refuses a malformed hint from PublicAPI', async () => {

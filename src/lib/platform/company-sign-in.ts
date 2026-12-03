@@ -8,7 +8,8 @@
  *
  * Same limits as the Admin Portal's login page: one client address may look up
  * 20 distinct domains a minute, so the answers cannot list company domains, and
- * definite answers are reused for 30 seconds. Fails closed: when PublicAPI
+ * definite answers are reused for 30 seconds. The address comes only from what
+ * the hosting ingress appends (see `clientAddressKey`). Fails closed: when PublicAPI
  * cannot answer, the caller must not send the email to the ordinary sign-in.
  * Neither the email nor the domain is ever logged.
  */
@@ -43,28 +44,37 @@ export function normaliseWorkEmail(input: unknown): string | null {
   return match && DOMAIN.test(match[1]) ? email : null;
 }
 
-function validIp(value: string | null | undefined): string | null {
-  const trimmed = value?.trim() ?? '';
-  return trimmed && isIP(trimmed) ? trimmed : null;
-}
+/** Shared bucket for requests without an address the ingress vouches for. */
+const UNTRUSTED_ADDRESS = 'untrusted';
+const MAX_TRUSTED_PROXIES = 10;
 
 /**
- * What to count a client by, or `null` when there is no address. Front Door's
- * `x-azure-socketip` first (the client cannot set it through Front Door), then
- * the last `x-forwarded-for` entry (the one the platform ingress appended),
- * then `x-real-ip`. IPv6 counts by its /64, so one device cannot rotate
- * addresses to dodge the limit; an IPv4-mapped address counts as its IPv4.
+ * What to count a client by. Only the `x-forwarded-for` entry a trusted proxy
+ * appended is used: the right-most one by default (Azure Container Apps ingress),
+ * or `EAI_TRUSTED_PROXY_COUNT` hops from the right when more trusted proxies sit
+ * in front (for example 2 behind Front Door). Everything left of it, and headers
+ * such as `x-azure-socketip` or `x-real-ip`, can be set by the caller on a public
+ * ingress, so they are never used. Without a trustworthy address the request
+ * counts in one shared bucket. IPv6 counts by its /64, so one device cannot
+ * rotate addresses to dodge the limit; an IPv4-mapped address counts as its IPv4.
  */
-export function clientAddressKey(headers: Headers): string | null {
-  const forwarded = (headers.get('x-forwarded-for') ?? '')
+export function clientAddressKey(
+  headers: Headers,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+  const configured = Number(env.EAI_TRUSTED_PROXY_COUNT ?? '1');
+  const hops =
+    Number.isInteger(configured) &&
+    configured >= 1 &&
+    configured <= MAX_TRUSTED_PROXIES
+      ? configured
+      : 1;
+  const ip = (headers.get('x-forwarded-for') ?? '')
     .split(',')
-    .map(validIp)
-    .filter((value): value is string => value !== null);
-  const ip =
-    validIp(headers.get('x-azure-socketip')) ??
-    forwarded.at(-1) ??
-    validIp(headers.get('x-real-ip'));
-  if (!ip || isIP(ip) !== 6) return ip;
+    .at(-hops)
+    ?.trim();
+  if (!ip || !isIP(ip)) return UNTRUSTED_ADDRESS;
+  if (isIP(ip) !== 6) return ip;
 
   // The URL parser gives the canonical form (lower case, IPv4 tail as hex groups).
   const canonical = new URL(`http://[${ip.split('%')[0]}]`).hostname.slice(
