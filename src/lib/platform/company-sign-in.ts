@@ -52,9 +52,9 @@ const MAX_TRUSTED_PROXIES = 10;
  * What to count a client by. Only the `x-forwarded-for` entry a trusted proxy
  * appended is used: the right-most one by default (Azure Container Apps ingress),
  * or `EAI_TRUSTED_PROXY_COUNT` hops from the right when more trusted proxies sit
- * in front (for example 2 behind Front Door). Everything left of it, and headers
- * such as `x-azure-socketip` or `x-real-ip`, can be set by the caller on a public
- * ingress, so they are never used. Without a trustworthy address the request
+ * in front (2 only when traffic reaches the app from Front Door alone).
+ * Everything left of it, and headers such as `x-azure-socketip` or `x-real-ip`,
+ * can be set by the caller on a public ingress, so they are never used. Without a trustworthy address the request
  * counts in one shared bucket. IPv6 counts by its /64, so one device cannot
  * rotate addresses to dodge the limit; an IPv4-mapped address counts as its IPv4.
  */

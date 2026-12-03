@@ -335,6 +335,8 @@
             "src/app/page.tsx",
             "src/app/home-client.tsx",
             "eai.runtime.json",
+            ".github/workflows/eai-app.yml",
+            "scripts/source-unknown-deployment-evidence.mjs",
             "specs/3796-apps-sso-template.md"
           ],
           "required_repo_tests": [
@@ -348,7 +350,8 @@
             "src/hooks/useResources.test.tsx",
             "src/app/page.test.tsx",
             "src/app/home-client.test.tsx",
-            "src/lib/platform/runtime-contract.test.ts"
+            "src/lib/platform/runtime-contract.test.ts",
+            "tests/source-unknown-deployment-evidence.test.mjs"
           ],
           "required_ci_checks": ["validate"],
           "required_cross_service_surfaces": ["backend", "eai-cli"],

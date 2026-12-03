@@ -25,7 +25,11 @@ configured base paths, deterministic Object Types and managed deployment.
   session resolve returns, never `NEXT_PUBLIC_EAI_TENANT_ID` (hosted apps set it to
   the vendor's). `EAI_COMPANY_SIGN_IN_ENABLED=true` turns on email-first company
   sign-in; its lookup is the only app-only PublicAPI call
-  (`specs/3796-apps-sso-template.md`).
+  (`specs/3796-apps-sso-template.md`). Hosted CLI-managed apps take both from
+  repository variables of the same names, sent with the deploy workflow's evidence.
+- `EAI_TRUSTED_PROXY_COUNT` picks which `X-Forwarded-For` entry the sign-in lookup
+  limit counts. Leave it unset (1, the Container Apps ingress hop). Set 2 only when
+  the app receives traffic from Front Door alone; otherwise callers can forge it.
 - Keep the current managed workflow fixture and its reviewed digest synchronized.
 - Ubuntu builds include optional native CSS packages and verify their presence.
 - Retain audit JSON and fail on high/critical findings or registry errors.

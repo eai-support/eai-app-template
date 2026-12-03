@@ -39,6 +39,8 @@ settings, both off by default: `EAI_COMPANY_SIGN_IN_ENABLED` (`true` only) and
   resolve confirms it. A forged or stale choice is refused, cleared, and the
   picker shows again. The template hooks use the resolved workspace.
 - AC-7: `eai.runtime.json` declares the settings in `environment.optional`.
+- AC-8: CLI-managed deploy evidence carries `companySignIn`/`tenantMode` from
+  repository variables of the same names, only when declared; typos fail.
 
 ## Contracts other PRs must match
 - PublicAPI PC-1: app-only tokens admitted to `GET …/company-sign-in/route`,
@@ -51,8 +53,7 @@ settings, both off by default: `EAI_COMPANY_SIGN_IN_ENABLED` (`true` only) and
   passes both settings and keeps injecting `NEXT_PUBLIC_EAI_TENANT_ID`.
 
 ## Verification
-npm run typecheck; npm run test:unit:ci; npm run test:portability;
-npm run eai:config:validate; npm run build.
+typecheck; test:unit:ci; test:portability; eai:config:validate; build.
 
 ## Release
 Merge only after P0-1 and P0-2 pass, and after PublicAPI PC. Template release
