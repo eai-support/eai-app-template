@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from 'react';
 import { EAIPlatformClient } from '@enterpriseaigroup/platform-sdk';
+import { useActiveWorkspaceId } from '@/components/workspace/workspace-gate';
 import type { ChatStreamOptions } from '@enterpriseaigroup/platform-sdk';
 
 /**
@@ -23,8 +24,10 @@ import type { ChatStreamOptions } from '@enterpriseaigroup/platform-sdk';
  * ```
  */
 export function useChat(workflowId: string, stage: string, tenantId?: string) {
+  // Group mode's resolved workspace wins over the deployment's own (vendor) workspace.
+  const activeWorkspaceId = useActiveWorkspaceId();
   const resolvedTenantId =
-    tenantId || process.env.NEXT_PUBLIC_EAI_TENANT_ID || '';
+    tenantId || activeWorkspaceId || process.env.NEXT_PUBLIC_EAI_TENANT_ID || '';
   const client = useMemo(
     () => new EAIPlatformClient({ tenantId: resolvedTenantId }),
     [resolvedTenantId],

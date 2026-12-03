@@ -5,9 +5,13 @@ import { SessionProvider } from 'next-auth/react';
 import { DemoProvider } from '@enterpriseaigroup/demo';
 import type { EAIConfig } from '@enterpriseaigroup/core';
 
+import { WorkspaceGate } from '@/components/workspace/workspace-gate';
+
 interface ProvidersProps {
   children: ReactNode;
   tenants: Record<string, EAIConfig>;
+  /** `EAI_TENANT_MODE=group`: one app, many customer workspaces (Issues2025#3796). */
+  groupMode?: boolean;
 }
 
 // next-auth/react's signIn / signOut / useSession use a raw fetch() that
@@ -26,14 +30,14 @@ const SESSION_BASE_PATH = `${NEXT_PUBLIC_BASE_PATH}/api/auth`;
 // basePath caveat. Default endpoint is /api/eai/config; prefix it.
 const RUNTIME_CONFIG_ENDPOINT = `${NEXT_PUBLIC_BASE_PATH}/api/eai/config`;
 
-export function Providers({ children, tenants }: ProvidersProps) {
+export function Providers({ children, tenants, groupMode }: ProvidersProps) {
   return (
     <SessionProvider basePath={SESSION_BASE_PATH}>
       <DemoProvider
         tenants={tenants}
         runtimeConfigEndpoint={RUNTIME_CONFIG_ENDPOINT}
       >
-        {children}
+        {groupMode ? <WorkspaceGate>{children}</WorkspaceGate> : children}
       </DemoProvider>
     </SessionProvider>
   );

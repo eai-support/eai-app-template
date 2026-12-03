@@ -368,6 +368,105 @@ describe('EAI proxy v4 route-family routing', () => {
     expect(response.headers.get('x-accel-buffering')).toBe('no');
   });
 
+  it('3796-apps-sso-template:AC-5 fixed mode still routes by the configured workspace and sends no mode', async () => {
+    process.env.NEXT_PUBLIC_EAI_TENANT_ID = 'vendor-tenant';
+    process.env.EAI_TENANT_MODE = 'Group';
+
+    await GET(
+      createRequest('v4/platform/users/by-email?email=a@example.com', {
+        headers: { cookie: 'eai-workspace=customer-tenant' },
+      }),
+      createContext('v4/platform/users/by-email'),
+    );
+
+    const resolveOptions = mockResolvePublicApiBaseUrl.mock.calls[0][0];
+    expect(resolveOptions.requestedTenantId).toBe('vendor-tenant');
+    expect(resolveOptions).not.toHaveProperty('mode');
+    const [targetUrl, fetchOptions] = (global.fetch as jest.Mock).mock.calls[0];
+    expect(targetUrl).toContain('/v4/platform/tenants/vendor-tenant/users/by-email');
+    expect((fetchOptions.headers as Headers).get('tenant')).toBe('vendor-tenant');
+  });
+
+  describe('3796-apps-sso-template:AC-5 group mode (EAI_TENANT_MODE=group)', () => {
+    beforeEach(() => {
+      // Hosted apps always get the vendor's own workspace in both variables.
+      process.env.NEXT_PUBLIC_EAI_TENANT_ID = 'vendor-tenant';
+      process.env.EAI_TENANT_ID = 'vendor-tenant';
+      process.env.EAI_TENANT_MODE = 'group';
+      mockResolvePublicApiBaseUrl.mockResolvedValue({
+        baseUrl: 'https://regional-api.example.com/public',
+        routing: {
+          status: 'resolved',
+          userId: 'user-1',
+          product: 'eai-app-template',
+          productAllowed: true,
+          routingMode: 'api_only',
+          activeTenantId: 'customer-tenant',
+        },
+      });
+    });
+
+    it('routes the header and path rewrite by the workspace resolve chose, never the vendor workspace', async () => {
+      await GET(
+        createRequest('v4/platform/users/by-email?email=a@example.com', {
+          headers: {
+            cookie: 'other=1; eai-workspace=customer-tenant',
+            tenant: 'vendor-tenant',
+          },
+        }),
+        createContext('v4/platform/users/by-email'),
+      );
+
+      expect(mockResolvePublicApiBaseUrl).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mode: 'group',
+          requestedTenantId: 'customer-tenant',
+        }),
+      );
+      const [targetUrl, fetchOptions] = (global.fetch as jest.Mock).mock.calls[0];
+      const headers = fetchOptions.headers as Headers;
+      expect(targetUrl).toBe(
+        'https://regional-api.example.com/public/v4/platform/tenants/customer-tenant/users/by-email?email=a%40example.com',
+      );
+      expect(headers.get('tenant')).toBe('customer-tenant');
+      expect(headers.get('x-tenant-id')).toBe('customer-tenant');
+      expect(headers.get('cookie')).toBeNull();
+      expect(JSON.stringify(mockResolvePublicApiBaseUrl.mock.calls)).not.toContain(
+        'vendor-tenant',
+      );
+    });
+
+    it('sends no selection without a workspace cookie, and ignores a malformed one', async () => {
+      for (const cookie of ['', 'eai-workspace=../../evil']) {
+        mockResolvePublicApiBaseUrl.mockClear();
+        await GET(
+          createRequest('v4/data/resources/customer-tenant/Task', {
+            headers: cookie ? { cookie } : {},
+          }),
+          createContext('v4/data/resources/customer-tenant/Task'),
+        );
+        const resolveOptions = mockResolvePublicApiBaseUrl.mock.calls[0][0];
+        expect(resolveOptions.mode).toBe('group');
+        expect(resolveOptions.requestedTenantId).toBeUndefined();
+      }
+    });
+
+    it('refuses to proxy when resolve names no workspace', async () => {
+      mockResolvePublicApiBaseUrl.mockResolvedValue({
+        baseUrl: 'https://fallback-api.example.com/public',
+        routing: null,
+      });
+
+      const response = await GET(
+        createRequest('v4/data/resources/vendor-tenant/Task'),
+        createContext('v4/data/resources/vendor-tenant/Task'),
+      );
+
+      expect(response.status).toBe(502);
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+  });
+
   it('HP008 keeps JSON responses free of stream headers', async () => {
     const response = await GET(
       createRequest('v4/data/resources/tenant-a/Application?limit=5'),
