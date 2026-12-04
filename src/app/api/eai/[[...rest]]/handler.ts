@@ -8,6 +8,10 @@ import {
   resolvePublicApiRoutePath,
   UnsupportedPublicApiRouteError,
 } from '@/lib/platform/publicapi-route-family';
+import {
+  isGroupTenantMode,
+  readWorkspaceCookie,
+} from '@/lib/platform/tenant-mode';
 
 export interface RouteContext {
   params: Promise<{ rest?: string[] }>;
@@ -190,6 +194,11 @@ async function proxyRequest(
     const fallbackBaseUrl = process.env.BASE_URL_PUBLIC_API;
     let baseUrl = fallbackBaseUrl;
 
+    const groupMode = isGroupTenantMode();
+    // Fixed mode routes by the configured workspace. Group mode never does: hosted
+    // apps carry the vendor's own workspace there (Issues2025#3796, R8).
+    let tenantId = groupMode ? undefined : getServerTenantId();
+
     // Ensure baseUrl ends with / and path doesn't start with /
     const headers = new Headers(request.headers);
     stripInboundProxyHeaders(headers);
@@ -208,8 +217,26 @@ async function proxyRequest(
         fallbackBaseUrl,
         product: getProductSlug(),
         currentAppHost: request.nextUrl.host,
-        requestedTenantId: getServerTenantId(),
+        ...(groupMode
+          ? {
+              mode: 'group' as const,
+              requestedTenantId: readWorkspaceCookie(request.headers),
+            }
+          : { requestedTenantId: tenantId }),
       });
+      if (groupMode) {
+        // PublicAPI re-checked the choice against the person's memberships.
+        tenantId =
+          resolved.routing?.status === 'resolved'
+            ? (resolved.routing.activeTenantId ?? undefined)
+            : undefined;
+        if (!tenantId) {
+          throw new RoutingResolutionError(
+            'Workspace could not be resolved',
+            502,
+          );
+        }
+      }
       baseUrl = resolved.baseUrl;
       console.log('[EAI Proxy] Using user token');
       headers.set('Authorization', `Bearer ${token}`);
@@ -235,7 +262,7 @@ async function proxyRequest(
     const normalizedBaseUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
     const targetPath = resolveTenantScopedPlatformPath(
       resolvePublicApiRoutePath(path),
-      getServerTenantId(),
+      tenantId,
     );
     const targetUrl = new URL(targetPath, normalizedBaseUrl);
 
@@ -245,10 +272,9 @@ async function proxyRequest(
     });
 
     // Keep the tenant header server-authoritative so clients cannot spoof tenant context.
-    const serverTenantId = getServerTenantId();
-    if (serverTenantId) {
-      headers.set('tenant', serverTenantId);
-      headers.set('X-Tenant-Id', serverTenantId);
+    if (tenantId) {
+      headers.set('tenant', tenantId);
+      headers.set('X-Tenant-Id', tenantId);
     }
 
     const fetchOptions: RequestInit & { duplex?: 'half' } = {
