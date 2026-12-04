@@ -15,11 +15,10 @@ settings, both off by default: `EAI_COMPANY_SIGN_IN_ENABLED` (`true` only) and
   token, sending only the domain. A company domain signs in with `domain_hint` +
   `login_hint`; any other with `login_hint` only. 20 distinct domains a minute
   per client address: only the `x-forwarded-for` entry the ingress appended
-  (`EAI_TRUSTED_PROXY_COUNT` hops from the right, default 1; IPv6 by /64),
-  never caller-set headers; no such entry → one shared bucket. Definite
-  answers reused for 30 s. When
-  PublicAPI cannot answer: 503, and nothing goes to the ordinary sign-in.
-  Neither email nor domain is logged. Switched off: 404 and today's sign-in.
+  (`EAI_TRUSTED_PROXY_COUNT` hops from the right, default 1; IPv6 by /64), never
+  caller-set headers; no such entry → one shared bucket. Definite answers reused
+  for 30 s. When PublicAPI cannot answer: 503, and nothing goes to the ordinary
+  sign-in. Neither email nor domain is logged. Off: 404 and today's sign-in.
 - AC-2: The app-only token uses the app's existing `ENTRA_CLIENT_ID`/
   `ENTRA_CLIENT_SECRET` for `<PublicAPI app ID URI>/.default` (from the API scope
   in `ENTRA_SCOPES`), cached until a minute before expiry. Server-only.
@@ -52,9 +51,10 @@ settings, both off by default: `EAI_COMPANY_SIGN_IN_ENABLED` (`true` only) and
 - eai-cli S-2 relaxes `NEXT_PUBLIC_EAI_TENANT_ID` in group mode; TenantInfra S-3
   passes both settings and keeps injecting `NEXT_PUBLIC_EAI_TENANT_ID`.
 
-## Verification
-typecheck; test:unit:ci; test:portability; eai:config:validate; build.
-
-## Release
-Merge only after P0-1 and P0-2 pass, and after PublicAPI PC. Template release
-and CLI/Infra pins are separate reviewed steps.
+## Verification and release
+Verify: typecheck; test:unit:ci; test:portability; eai:config:validate; build.
+Merge only after P0-1 and P0-2 pass, and after PublicAPI PC. Then, each a
+reviewed step: release the template; add the release commit's workflow and
+collector digests to `CLI_ENVIRONMENT_PRODUCERS` in PublicAPI `github_oidc.py`
+and AdminAPI `cli_managed_source_anchor.py`, as for v1.0.30 (else deploys get
+409 `CLI_MANAGED_PRODUCER_PROFILE_MISMATCH`); then re-pin eai-cli and Infra.

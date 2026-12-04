@@ -140,6 +140,23 @@ describe('3796-apps-sso-template:AC-6 workspace choice in group mode', () => {
     });
   });
 
+  it('keeps a confirmed choice: one resolve with it, cookie untouched', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue(resolved('tenant-b'));
+
+    const response = await GET(
+      request('GET', { cookie: 'eai-workspace=tenant-b' }),
+    );
+
+    await expect(response.json()).resolves.toEqual({
+      status: 'resolved',
+      activeTenantId: 'tenant-b',
+    });
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(resolveBodies()).toEqual([
+      { ...GROUP, requestedTenantId: 'tenant-b' },
+    ]);
+  });
+
   it('drops a forged choice that resolve refuses and shows the picker again', async () => {
     (global.fetch as jest.Mock)
       .mockResolvedValueOnce(refused('blocked', 'tenant_not_found'))
