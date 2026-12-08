@@ -41,7 +41,18 @@ export interface ResolvePublicApiBaseUrlOptions {
   product: string;
   currentAppHost?: string | null;
   requestedTenantId?: string | null;
+  /**
+   * `group` asks PublicAPI for this app's eligible workspaces (Issues2025#3796);
+   * `requestedTenantId` is then the person's choice, re-checked every time.
+   */
+  mode?: 'group';
 }
+
+/** Why a signed-in person cannot continue, in words they can act on. */
+export type RoutingResolutionCode = 'COMPANY_SIGN_IN_REQUIRED' | 'NO_WORKSPACE';
+export const COMPANY_SIGN_IN_REQUIRED_MESSAGE = 'Use your company sign-in.';
+export const NO_WORKSPACE_MESSAGE =
+  "You haven't been added yet. Ask your admin.";
 
 const DEFAULT_BOOTSTRAP_PUBLIC_API_URL = 'https://api.example.com';
 const SESSION_RESOLVE_ROUTE = 'v4/identity/session/resolve';
@@ -49,16 +60,19 @@ const SESSION_RESOLVE_ROUTE = 'v4/identity/session/resolve';
 export class RoutingResolutionError extends Error {
   readonly statusCode: number;
   readonly responseBody: SessionResolveResponse | null;
+  readonly code?: RoutingResolutionCode;
 
   constructor(
     message: string,
     statusCode: number,
     responseBody: SessionResolveResponse | null = null,
+    code?: RoutingResolutionCode,
   ) {
     super(message);
     this.name = 'RoutingResolutionError';
     this.statusCode = statusCode;
     this.responseBody = responseBody;
+    this.code = code;
   }
 }
 
@@ -120,6 +134,7 @@ export async function resolvePublicApiBaseUrl(
       product: options.product,
       currentAppHost: options.currentAppHost ?? undefined,
       requestedTenantId: options.requestedTenantId ?? undefined,
+      mode: options.mode,
     }),
   });
 
@@ -131,6 +146,20 @@ export async function resolvePublicApiBaseUrl(
   }
 
   if (!response.ok) {
+    // An ordinary sign-in at a company that requires company sign-in (403): say so
+    // instead of falling back to a base URL where every call would then fail.
+    if (
+      response.status === 403 &&
+      (payload as { error?: unknown } | null)?.error ===
+        'COMPANY_SIGN_IN_REQUIRED'
+    ) {
+      throw new RoutingResolutionError(
+        COMPANY_SIGN_IN_REQUIRED_MESSAGE,
+        403,
+        payload,
+        'COMPANY_SIGN_IN_REQUIRED',
+      );
+    }
     if (fallbackBaseUrl) {
       return { baseUrl: fallbackBaseUrl, routing: payload };
     }
@@ -169,6 +198,14 @@ export async function resolvePublicApiBaseUrl(
   }
 
   if (payload.status === 'blocked') {
+    if (payload.reason === 'no_tenants') {
+      throw new RoutingResolutionError(
+        NO_WORKSPACE_MESSAGE,
+        403,
+        payload,
+        'NO_WORKSPACE',
+      );
+    }
     throw new RoutingResolutionError(
       payload.reason ?? 'Routing decision blocked the current session',
       403,

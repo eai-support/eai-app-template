@@ -9,6 +9,11 @@ import {
   RoutingResolutionError,
 } from '@/lib/platform/session-resolve';
 import { getGeneratedWorkflowRuntime } from '@/lib/generated-workflow/runtime';
+import { companySignInEnabled } from '@/lib/platform/company-sign-in';
+import {
+  isGroupTenantMode,
+  readWorkspaceCookie,
+} from '@/lib/platform/tenant-mode';
 
 const SERVER_TENANT_ID =
   process.env.NEXT_PUBLIC_EAI_TENANT_ID ||
@@ -19,10 +24,18 @@ const PRODUCT_SLUG =
   process.env.NEXT_PUBLIC_APP_NAME ||
   'eai-app-template';
 
-async function redirectToResolvedAppHost(): Promise<void> {
+/**
+ * Redirect a signed-in person to their region's app host when needed. Returns
+ * whether someone is signed in, and why they cannot continue when resolve says
+ * so (Issues2025#3796): company sign-in required, or no workspace yet.
+ */
+async function redirectToResolvedAppHost(): Promise<{
+  signedIn: boolean;
+  notice?: string;
+}> {
   const accessToken = await getAccessToken();
   if (!accessToken) {
-    return;
+    return { signedIn: false };
   }
 
   const allHeaders = await headers();
@@ -35,7 +48,13 @@ async function redirectToResolvedAppHost(): Promise<void> {
       fallbackBaseUrl: process.env.BASE_URL_PUBLIC_API,
       product: PRODUCT_SLUG,
       currentAppHost,
-      requestedTenantId: SERVER_TENANT_ID,
+      // Group mode never routes by the deployment's own (vendor) workspace.
+      ...(isGroupTenantMode()
+        ? {
+            mode: 'group' as const,
+            requestedTenantId: readWorkspaceCookie(allHeaders),
+          }
+        : { requestedTenantId: SERVER_TENANT_ID }),
     });
 
     const redirectUrl = getRoutingRedirectUrl(routing);
@@ -44,10 +63,14 @@ async function redirectToResolvedAppHost(): Promise<void> {
     }
   } catch (error) {
     if (error instanceof RoutingResolutionError) {
-      return;
+      return {
+        signedIn: true,
+        notice: error.code ? error.message : undefined,
+      };
     }
     throw error;
   }
+  return { signedIn: true };
 }
 
 /** Renders immutable generated workflows while retaining the generic template fallback. */
@@ -68,7 +91,7 @@ export default async function Home() {
       />
     );
   }
-  await redirectToResolvedAppHost();
+  const { signedIn, notice } = await redirectToResolvedAppHost();
   return (
     <HomeClient
       runtimeError={
@@ -76,6 +99,8 @@ export default async function Home() {
           ? 'WORKFLOW_SNAPSHOT_INVALID'
           : undefined
       }
+      notice={notice}
+      companySignIn={!signedIn && companySignInEnabled()}
     />
   );
 }

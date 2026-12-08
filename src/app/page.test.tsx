@@ -136,6 +136,54 @@ describe('Home routing bootstrap', () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
+  it('3796-apps-sso-template:AC-1 offers email-first sign-in to a signed-out visitor only when switched on', async () => {
+    (getAccessToken as jest.Mock).mockResolvedValue(null);
+
+    process.env.EAI_COMPANY_SIGN_IN_ENABLED = 'true';
+    expect((await Home()).props.companySignIn).toBe(true);
+
+    delete process.env.EAI_COMPANY_SIGN_IN_ENABLED;
+    expect((await Home()).props.companySignIn).toBe(false);
+
+    process.env.EAI_COMPANY_SIGN_IN_ENABLED = 'true';
+    (getAccessToken as jest.Mock).mockResolvedValue('user-token');
+    (resolvePublicApiBaseUrl as jest.Mock).mockResolvedValue({ routing: null });
+    expect((await Home()).props.companySignIn).toBe(false);
+    delete process.env.EAI_COMPANY_SIGN_IN_ENABLED;
+  });
+
+  it('3796-apps-sso-template:AC-3 shows why a signed-in person cannot continue', async () => {
+    (getAccessToken as jest.Mock).mockResolvedValue('user-token');
+    const message = 'Use your company sign-in.';
+    (resolvePublicApiBaseUrl as jest.Mock).mockRejectedValue(
+      Object.assign(new RoutingResolutionError(message, 403), {
+        code: 'COMPANY_SIGN_IN_REQUIRED',
+      }),
+    );
+    expect((await Home()).props.notice).toBe(message);
+  });
+
+  it('3796-apps-sso-template:AC-5 resolves by the chosen workspace in group mode, never the vendor workspace', async () => {
+    process.env.EAI_TENANT_MODE = 'group';
+    (getAccessToken as jest.Mock).mockResolvedValue('user-token');
+    (resolvePublicApiBaseUrl as jest.Mock).mockResolvedValue({ routing: null });
+    (headers as jest.Mock).mockResolvedValue(
+      new Headers({
+        host: 'app.example.com',
+        cookie: 'eai-workspace=customer-tenant',
+      }),
+    );
+
+    await Home();
+
+    const options = (resolvePublicApiBaseUrl as jest.Mock).mock.calls[0][0];
+    expect(options).toMatchObject({
+      mode: 'group',
+      requestedTenantId: 'customer-tenant',
+    });
+    delete process.env.EAI_TENANT_MODE;
+  });
+
   it('renders the home client when routing resolution is blocked', async () => {
     (getAccessToken as jest.Mock).mockResolvedValue('user-token');
     (resolvePublicApiBaseUrl as jest.Mock).mockRejectedValue(

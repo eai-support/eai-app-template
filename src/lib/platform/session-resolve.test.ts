@@ -1,5 +1,7 @@
 import {
+  COMPANY_SIGN_IN_REQUIRED_MESSAGE,
   getRoutingRedirectUrl,
+  NO_WORKSPACE_MESSAGE,
   resolvePublicApiBaseUrl,
 } from '@/lib/platform/session-resolve';
 
@@ -153,6 +155,90 @@ describe('resolvePublicApiBaseUrl', () => {
         product: 'eai-app-template',
       }),
     ).rejects.toHaveProperty('statusCode', 403);
+  });
+
+  it('3796-apps-sso-template:AC-3 surfaces COMPANY_SIGN_IN_REQUIRED instead of falling back', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({
+        error: 'COMPANY_SIGN_IN_REQUIRED',
+        message: 'Sign in through your company.',
+      }),
+    });
+
+    await expect(
+      resolvePublicApiBaseUrl({
+        accessToken: 'user-token',
+        fallbackBaseUrl: 'https://api.test.example.com',
+        product: 'eai-app-template',
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'COMPANY_SIGN_IN_REQUIRED',
+      message: COMPANY_SIGN_IN_REQUIRED_MESSAGE,
+    });
+  });
+
+  it('3796-apps-sso-template:AC-3 tells a person with no workspace to ask their admin', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        status: 'blocked',
+        userId: 'user-123',
+        product: 'eai-app-template',
+        productAllowed: false,
+        routingMode: 'blocked',
+        reason: 'no_tenants',
+      }),
+    });
+
+    await expect(
+      resolvePublicApiBaseUrl({
+        accessToken: 'user-token',
+        fallbackBaseUrl: 'https://api.test.example.com',
+        product: 'eai-app-template',
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'NO_WORKSPACE',
+      message: NO_WORKSPACE_MESSAGE,
+    });
+  });
+
+  it('3796-apps-sso-template:AC-5 sends mode group only when asked, and no mode in fixed mode', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        status: 'resolved',
+        userId: 'user-123',
+        product: 'eai-app-template',
+        productAllowed: true,
+        activeTenantId: 'tenant-b',
+        apiBaseUrl: 'https://api.eu.example.com',
+        routingMode: 'api_only',
+      }),
+    });
+
+    await resolvePublicApiBaseUrl({
+      accessToken: 'user-token',
+      product: 'eai-app-template',
+      requestedTenantId: 'tenant-a',
+    });
+    await resolvePublicApiBaseUrl({
+      accessToken: 'user-token',
+      product: 'eai-app-template',
+      mode: 'group',
+    });
+
+    const bodies = (global.fetch as jest.Mock).mock.calls.map(([, init]) =>
+      JSON.parse(init.body),
+    );
+    expect(bodies[0]).toEqual({
+      product: 'eai-app-template',
+      requestedTenantId: 'tenant-a',
+    });
+    expect(bodies[1]).toEqual({ product: 'eai-app-template', mode: 'group' });
   });
 
   it('returns redirect URL when routing resolves to redirect mode', () => {
