@@ -6,6 +6,10 @@ jest.mock('@enterpriseaigroup/demo', () => ({
   DemoPage: () => <div>Demo fallback</div>,
 }));
 
+jest.mock('@/components/company-sign-in/company-sign-in-form', () => ({
+  CompanySignInForm: () => <form aria-label='Email-first sign-in' />,
+}));
+
 jest.mock('@/components/generated-workflow/workflow-form', () => ({
   GeneratedWorkflowForm: ({
     branding,
@@ -64,5 +68,25 @@ describe('HomeClient generated workflow runtime', () => {
     render(<HomeClient />);
 
     expect(await screen.findByText('Demo fallback')).toBeVisible();
+  });
+
+  it('3796-apps-sso-template:AC-1 shows the email-first sign-in instead of the demo when asked', () => {
+    render(<HomeClient companySignIn />);
+
+    expect(
+      screen.getByRole('form', { name: 'Email-first sign-in' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Demo fallback')).toBeNull();
+  });
+
+  it('3796-apps-sso-template:AC-3 shows the notice with a way to sign out', () => {
+    render(<HomeClient notice='Use your company sign-in.' />);
+
+    expect(screen.getByText('Use your company sign-in.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Sign out' })).toHaveAttribute(
+      'href',
+      '/auth/signout',
+    );
+    expect(screen.queryByText('Demo fallback')).toBeNull();
   });
 });

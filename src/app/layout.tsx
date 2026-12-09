@@ -9,6 +9,7 @@ import { Providers } from './providers';
 import { tenantConfigs } from '@/eai.config';
 import { generatedWorkflowDocumentMetadata } from '@/lib/generated-workflow/document-metadata';
 import { getGeneratedWorkflowRuntime } from '@/lib/generated-workflow/runtime';
+import { isGroupTenantMode } from '@/lib/platform/tenant-mode';
 
 // Fonts
 const geistSans = Geist({
@@ -37,7 +38,9 @@ export default async function RootLayout({
         </Script>
       </head>
       <body className={`${geistSans.variable} antialiased`}>
-        <Providers tenants={tenantConfigs}>{children}</Providers>
+        <Providers tenants={tenantConfigs} groupMode={isGroupTenantMode()}>
+          {children}
+        </Providers>
       </body>
     </html>
   );
