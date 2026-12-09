@@ -1,0 +1,162 @@
+{
+  "schema": "eai.ci_manifest.v1",
+  "full_fallback_globs": [
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    "next.config.ts",
+    "jest.config.ts",
+    "jest.setup.js",
+    "eai.runtime.json",
+    "eslint.config.mjs",
+    "README.md",
+    "docs/**",
+    "src/app/globals.css",
+    "src/app/favicon.ico",
+    ".github/workflows/**",
+    ".eai/**",
+    "specs/**",
+    "scripts/**"
+  ],
+  "checks": [
+    {
+      "id": "portability-check",
+      "kind": "command",
+      "description": "Validate portable project paths",
+      "cmd": [
+        "node",
+        "scripts/check-portability.mjs"
+      ]
+    },
+    {
+      "id": "portability-tests",
+      "kind": "command",
+      "description": "Portability regression tests",
+      "cmd": [
+        "npm",
+        "run",
+        "test:portability"
+      ]
+    },
+    {
+      "id": "route-exports-check",
+      "kind": "command",
+      "description": "Validate Next.js route exports",
+      "cmd": [
+        "npm",
+        "run",
+        "check:route-exports"
+      ]
+    },
+    {
+      "id": "eai-config-validate",
+      "kind": "command",
+      "description": "Validate eai.runtime.json deployment config",
+      "cmd": [
+        "npm",
+        "run",
+        "eai:config:validate"
+      ]
+    },
+    {
+      "id": "object-types-build",
+      "kind": "command",
+      "description": "Build deterministic Object Types JSON",
+      "cmd": [
+        "npm",
+        "run",
+        "build:object-types"
+      ]
+    },
+    {
+      "id": "object-types-generator-tests",
+      "kind": "command",
+      "description": "Object Type generator regression tests",
+      "cmd": [
+        "npm",
+        "run",
+        "test:object-types-generator"
+      ]
+    },
+    {
+      "id": "release-version-tests",
+      "kind": "command",
+      "description": "Next release version resolver tests",
+      "cmd": [
+        "npm",
+        "run",
+        "test:release-version"
+      ]
+    },
+    {
+      "id": "source-unknown-evidence-tests",
+      "kind": "command",
+      "description": "Source-unknown handoff evidence tests",
+      "cmd": [
+        "npm",
+        "run",
+        "test:source-unknown-evidence"
+      ]
+    },
+    {
+      "id": "ai-workspace-guidance-tests",
+      "kind": "command",
+      "description": "AI workspace handoff guidance tests",
+      "cmd": [
+        "npm",
+        "run",
+        "test:ai-workspace-guidance"
+      ]
+    },
+    {
+      "id": "cross-platform-lifecycle-tests",
+      "kind": "command",
+      "description": "Cross-platform app runner lifecycle tests",
+      "cmd": [
+        "npm",
+        "run",
+        "test:cross-platform-lifecycle"
+      ]
+    },
+    {
+      "id": "issue-attachment-moderation-tests",
+      "kind": "command",
+      "description": "Issue attachment moderation tests",
+      "cmd": [
+        "node",
+        "--test",
+        "tests/issue-attachment-moderation.test.cjs"
+      ]
+    },
+    {
+      "id": "typecheck",
+      "kind": "command",
+      "description": "TypeScript typecheck",
+      "cmd": [
+        "npm",
+        "run",
+        "typecheck"
+      ]
+    },
+    {
+      "id": "lint",
+      "kind": "command",
+      "description": "ESLint verification",
+      "cmd": [
+        "npm",
+        "run",
+        "lint"
+      ]
+    },
+    {
+      "id": "unit-tests",
+      "kind": "jest",
+      "description": "Jest unit test suite (supports --changedSince in PR/local delta mode)",
+      "cmd": [
+        "npm",
+        "run",
+        "test:unit:ci"
+      ]
+    }
+  ]
+}
