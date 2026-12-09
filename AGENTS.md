@@ -41,3 +41,5 @@ configured base paths, deterministic Object Types and managed deployment.
 See `specs/3653-production-dependency-security.md` for the dependency patch.
 Template release and CLI/Infra pin promotion are separate reviewed steps.
 Do not infer a package publication or application deployment from a green PR.
+- **Pre-PR Local CI & Review**: Run `./gas ci eai-app-template` offline plus local `eai-code-review` and `eai_local_review.py record` before PR creation via `./gas pr create`.
+- **EAI Lab Applicability**: Outside the Lab graph — skip `eai-lab` and use `./gas ci eai-app-template`.

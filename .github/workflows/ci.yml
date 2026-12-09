@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - main
@@ -19,11 +20,14 @@ env:
 
 jobs:
   validate:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
 
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -53,7 +57,7 @@ jobs:
 
       - name: Retain production audit evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: production-audit-ci
           path: ${{ runner.temp }}/production-audit.json
@@ -69,7 +73,42 @@ jobs:
         run: npm run test:release-version
 
       - name: Unit tests
-        run: npm run test:unit:ci
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels) }}
+        run: |
+          DELTA_ARGS=$(node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          const ev = process.env.GITHUB_EVENT_NAME || '';
+          const base = (process.env.PR_BASE_SHA || '').trim();
+          const forceFull = ['1', 'true', 'yes', 'on'].includes((process.env.EAI_FORCE_FULL_CI || '').toLowerCase());
+          let labels = [];
+          try { labels = JSON.parse(process.env.PR_LABELS_JSON || '[]') || []; } catch {}
+          const hasFull = labels.some((l) => String(typeof l === 'string' ? l : l?.name || '').trim().toLowerCase() === 'ci:full');
+          if (ev !== 'pull_request' || forceFull || hasFull || !/^[0-9a-f]{40}$/i.test(base)) {
+            process.exit(0);
+          }
+          try {
+            execFileSync('git', ['cat-file', '-e', `${base}^{commit}`], { stdio: 'ignore' });
+            const changed = execFileSync('git', ['diff', '--name-only', base, 'HEAD'], { encoding: 'utf8' })
+              .split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+            const fallback = changed.some((f) => {
+              const lower = f.toLowerCase();
+              return ['package.json', 'package-lock.json', 'tsconfig.json', 'next.config.ts', 'jest.config.ts', 'jest.setup.js', 'eai.runtime.json', 'eslint.config.mjs', 'readme.md', 'src/app/globals.css', 'src/app/favicon.ico'].includes(lower) ||
+                lower.startsWith('.github/workflows/') || lower.startsWith('.eai/') || lower.startsWith('specs/') || lower.startsWith('scripts/') || lower.startsWith('docs/') ||
+                lower.split('/').slice(0, -1).includes('auth');
+            });
+            if (!fallback) process.stdout.write(`--changedSince=${base} --passWithNoTests`);
+          } catch {}
+          NODE
+          )
+          if [ -n "$DELTA_ARGS" ]; then
+            echo "Running delta Jest ($DELTA_ARGS)"
+            # shellcheck disable=SC2086
+            npm run test:unit:ci -- $DELTA_ARGS
+          else
+            npm run test:unit:ci
+          fi
 
       - name: Source-unknown handoff evidence test
         run: npm run test:source-unknown-evidence
@@ -98,6 +137,7 @@ jobs:
 
   portability:
     name: portability (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     strategy:
       fail-fast: false
       matrix:
@@ -127,6 +167,7 @@ jobs:
 
   chromium:
     name: chromium (${{ matrix.os }}, x64)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     strategy:
       fail-fast: false
       matrix:
@@ -137,24 +178,118 @@ jobs:
       CYPRESS_INSTALL_BINARY: '0'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Compute chromium pass-receipt tree digest
+        id: pass-digest
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels) }}
+          RUNNER_TEMP_DIR: ${{ runner.temp }}
+          MATRIX_OS: ${{ matrix.os }}
+          RUNNER_ARCH_VAL: ${{ runner.arch }}
+          NODE_VERSION_VAL: ${{ env.NODE_VERSION }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { execFileSync } from 'node:child_process';
+          import { appendFileSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const jobId = `chromium-${process.env.MATRIX_OS}-${process.env.RUNNER_ARCH_VAL}`;
+          const paths = [
+            'src', 'tests', 'packages', 'scripts', 'eai.runtime.json', 'next.config.ts',
+            'playwright.config.ts', 'postcss.config.mjs', 'tsconfig.json',
+            'package.json', 'package-lock.json', '.github/workflows/ci.yml',
+          ];
+          const treeBytes = execFileSync('git', ['ls-tree', '-r', '-z', 'HEAD', '--', ...paths], { maxBuffer: 16 * 1024 * 1024 });
+          const hasher = createHash('sha256');
+          hasher.update(`${jobId}\0node-${process.env.NODE_VERSION_VAL}\0${paths.join('\0')}\0`);
+          hasher.update(treeBytes);
+          const digest = hasher.digest('hex');
+
+          const ev = process.env.EVENT_NAME || '';
+          const forceFull = ['1', 'true', 'yes', 'on'].includes((process.env.EAI_FORCE_FULL_CI || '').toLowerCase());
+          let labels = [];
+          try { labels = JSON.parse(process.env.PR_LABELS_JSON || '[]') || []; } catch {}
+          const hasFull = labels.some((l) => String(typeof l === 'string' ? l : l?.name || '').trim().toLowerCase() === 'ci:full');
+          let bypass = ev !== 'pull_request' || forceFull || hasFull || treeBytes.length === 0;
+          if (!bypass) {
+            const base = (process.env.PR_BASE_SHA || '').trim();
+            try {
+              execFileSync('git', ['cat-file', '-e', `${base}^{commit}`], { stdio: 'ignore' });
+              const changed = execFileSync('git', ['diff', '--name-only', base, 'HEAD'], { encoding: 'utf8' })
+                .split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+              if (changed.some((f) => f.toLowerCase().startsWith('specs/'))) bypass = true;
+            } catch {
+              bypass = true;
+            }
+          }
+          const receiptPath = join(process.env.RUNNER_TEMP_DIR, 'eai-pass-receipts', `${jobId}-${digest}.json`).replace(/\\/g, '/');
+          appendFileSync(process.env.GITHUB_OUTPUT, [
+            `job_id=${jobId}`,
+            `digest=${digest}`,
+            `cache_key=eai-pass-receipt-${jobId}-${digest}`,
+            `receipt_path=${receiptPath}`,
+            `bypass=${bypass ? 'true' : 'false'}`,
+          ].join('\n') + '\n');
+          NODE
+      - name: Restore chromium pass receipt
+        id: pass-cache
+        if: steps.pass-digest.outputs.bypass != 'true'
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ steps.pass-digest.outputs.receipt_path }}
+          key: ${{ steps.pass-digest.outputs.cache_key }}
+      - name: Verify chromium pass receipt
+        id: pass-verify
+        if: steps.pass-digest.outputs.bypass != 'true' && steps.pass-cache.outputs.cache-hit == 'true'
+        env:
+          JOB_ID: ${{ steps.pass-digest.outputs.job_id }}
+          EXPECTED_DIGEST: ${{ steps.pass-digest.outputs.digest }}
+          RECEIPT_PATH: ${{ steps.pass-digest.outputs.receipt_path }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          let verified = false;
+          try {
+            const data = JSON.parse(readFileSync(process.env.RECEIPT_PATH, 'utf8'));
+            verified = data.schema === 'eai.pass_receipt.v1' &&
+              data.job === process.env.JOB_ID &&
+              data.digest === process.env.EXPECTED_DIGEST &&
+              data.status === 'passed';
+          } catch {}
+          appendFileSync(process.env.GITHUB_OUTPUT, `verified=${verified ? 'true' : 'false'}\n`);
+          NODE
+      - name: Skip chromium job via verified pass receipt
+        if: steps.pass-verify.outputs.verified == 'true'
+        env:
+          RECEIPT_DIGEST: ${{ steps.pass-digest.outputs.digest }}
+        run: echo "Verified chromium pass receipt (digest ${RECEIPT_DIGEST}); skipping."
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.pass-verify.outputs.verified != 'true'
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - name: Retain runner image and architecture
+        if: steps.pass-verify.outputs.verified != 'true'
         run: |
           mkdir -p runner-evidence
           { cat /etc/os-release; uname -m; echo "ImageOS=$ImageOS"; echo "ImageVersion=$ImageVersion"; } | tee runner-evidence/runner.txt
           test "$(uname -m)" = x86_64
       - name: Fresh dependency install
+        if: steps.pass-verify.outputs.verified != 'true'
         run: npm ci
       - name: Cache Chromium
         id: chromium-cache
+        if: steps.pass-verify.outputs.verified != 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - name: Cache Next.js browser builds
+        if: steps.pass-verify.outputs.verified != 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .next/cache
@@ -162,6 +297,7 @@ jobs:
           restore-keys: |
             next-browser-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}-
       - name: Install Chromium and Linux dependencies
+        if: steps.pass-verify.outputs.verified != 'true'
         env:
           CHROMIUM_CACHE_HIT: ${{ steps.chromium-cache.outputs.cache-hit }}
         run: |
@@ -171,8 +307,10 @@ jobs:
             npx playwright install --with-deps chromium
           fi
       - name: Browser smoke
+        if: steps.pass-verify.outputs.verified != 'true'
         run: npm run test:e2e -- --project=chromium
       - name: Browser smoke at an app base path
+        if: steps.pass-verify.outputs.verified != 'true'
         env:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:3107/favicon-smoke
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/favicon-smoke
@@ -181,8 +319,34 @@ jobs:
           tests/business-scenarios/starter-app.spec.ts
           --project=chromium
           --output=test-results/favicon-smoke
+      - name: Write chromium pass receipt
+        if: steps.pass-digest.outputs.bypass != 'true' && steps.pass-verify.outputs.verified != 'true' && success()
+        env:
+          JOB_ID: ${{ steps.pass-digest.outputs.job_id }}
+          DIGEST: ${{ steps.pass-digest.outputs.digest }}
+          RECEIPT_PATH: ${{ steps.pass-digest.outputs.receipt_path }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { mkdirSync, writeFileSync } from 'node:fs';
+          import { dirname } from 'node:path';
+          const path = process.env.RECEIPT_PATH;
+          mkdirSync(dirname(path), { recursive: true });
+          writeFileSync(path, JSON.stringify({
+            schema: 'eai.pass_receipt.v1',
+            job: process.env.JOB_ID,
+            digest: process.env.DIGEST,
+            head_sha: process.env.GITHUB_SHA || '',
+            status: 'passed',
+          }, null, 2) + '\n');
+          NODE
+      - name: Save chromium pass receipt
+        if: steps.pass-digest.outputs.bypass != 'true' && steps.pass-verify.outputs.verified != 'true' && success()
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ steps.pass-digest.outputs.receipt_path }}
+          key: ${{ steps.pass-digest.outputs.cache_key }}
       - name: Retain browser and runner evidence
-        if: always()
+        if: always() && steps.pass-verify.outputs.verified != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: chromium-${{ matrix.os }}-x64
