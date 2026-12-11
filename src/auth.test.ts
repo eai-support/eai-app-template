@@ -1,3 +1,4 @@
+/** @jest-environment node */
 import NextAuth, { type NextAuthConfig } from 'next-auth';
 import MicrosoftEntraID from 'next-auth/providers/microsoft-entra-id';
 import type { JWT } from 'next-auth/jwt';
