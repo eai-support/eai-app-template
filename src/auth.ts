@@ -1,4 +1,7 @@
-import NextAuth, { type DefaultSession } from 'next-auth';
+import { Auth } from '@auth/core';
+import NextAuth, { type DefaultSession, type NextAuthConfig } from 'next-auth';
+import { NextRequest } from 'next/server';
+import { resolveAuthOrigin } from '@/lib/auth-origin';
 import MicrosoftEntraID from 'next-auth/providers/microsoft-entra-id';
 import type { JWT } from 'next-auth/jwt';
 
@@ -85,7 +88,10 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
   }
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const authConfig: NextAuthConfig = {
+  // The effective origin is validated against an allow-list (see
+  // src/lib/auth-origin.ts) before Auth.js sees the request.
+  trustHost: true,
   providers: [
     MicrosoftEntraID({
       clientId: entraConfig.clientId,
@@ -178,4 +184,44 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: '/',
     error: '/auth/error',
   },
-});
+};
+
+const nextAuth = NextAuth(authConfig);
+export const { auth, signIn, signOut } = nextAuth;
+
+/** Auth.js basePath: the AUTH_URL path when set (e.g. /my-app/api/auth), else /api/auth. */
+function authBasePath(env: NodeJS.ProcessEnv): string {
+  try {
+    const { pathname } = new URL(env.AUTH_URL || env.NEXTAUTH_URL || '');
+    if (pathname !== '/') return pathname.replace(/\/+$/, '');
+  } catch {
+    // fall through to the Auth.js default
+  }
+  return '/api/auth';
+}
+
+/** Point the request at the allow-listed public origin; never at a raw header value. */
+function withPublicOrigin(req: NextRequest): NextRequest {
+  const origin = new URL(resolveAuthOrigin(req.headers, process.env));
+  const url = new URL(req.url);
+  url.protocol = origin.protocol;
+  url.hostname = origin.hostname;
+  url.port = origin.port; // reset the internal listener port
+  return new NextRequest(url, req);
+}
+
+/**
+ * Route handlers. next-auth's own `handlers` force the static AUTH_URL origin
+ * onto every request, which sends callbacks back to the default ACA URL on a
+ * custom domain, so we call Auth.js directly with the validated origin. Cookies
+ * keep Auth.js defaults (no Domain attribute), so sessions stay host-only.
+ */
+async function handle(req: NextRequest): Promise<Response> {
+  return Auth(withPublicOrigin(req), {
+    ...authConfig,
+    basePath: authBasePath(process.env),
+    secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
+  });
+}
+
+export const handlers = { GET: handle, POST: handle };

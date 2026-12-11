@@ -73,6 +73,7 @@
     "predev:prod": "npm run check:portability"
   },
   "dependencies": {
+    "@auth/core": "0.41.3",
     "@enterpriseaigroup/core": "3.2.2",
     "@enterpriseaigroup/demo": "1.0.107",
     "@hookform/resolvers": "^5.0.1",

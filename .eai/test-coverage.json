@@ -5,6 +5,15 @@
       "intentional_skipped_tests": [],
       "features": [
         {
+          "id": "custom-domain-auth-origin",
+          "description": "Auth.js callbacks and Entra logout use the request host only when it is the AUTH_URL host or an APP_CUSTOM_DOMAINS entry; unknown hosts fall back to AUTH_URL and cookies stay host-only (Issues2025#3808 AC-7).",
+          "owned_paths": ["src/lib/auth-origin.ts", "src/auth.ts", "src/app/api/auth/entra-logout/route.ts"],
+          "required_repo_tests": ["src/lib/auth-origin.test.ts", "src/auth-handlers.test.ts", "src/app/api/auth/entra-logout/route.test.ts"],
+          "required_ci_checks": ["validate"],
+          "required_cross_service_surfaces": ["tenant-infra"],
+          "required_deployed_contracts": []
+        },
+        {
           "id": "starter-landing-dom-props",
           "description": "The starter loads its demo content without React unknown DOM prop warnings or uncaught browser errors.",
           "owned_paths": ["tests/business-scenarios/starter-app.spec.ts"],
