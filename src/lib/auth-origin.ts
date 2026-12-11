@@ -1,0 +1,69 @@
+/**
+ * Per-request public origin for Auth.js callbacks and Entra logout.
+ *
+ * Azure Front Door overwrites X-Forwarded-Host and X-EAI-Custom-Host with the
+ * edge-verified custom hostname (TenantInfra custom-domain contract). We honour
+ * those headers only when the host is in the allow-list: the default app host
+ * from AUTH_URL plus the verified hostnames in APP_CUSTOM_DOMAINS
+ * (comma-separated). Anything else falls back to the default AUTH_URL origin,
+ * so a forged Host/X-Forwarded-Host can never steer a redirect elsewhere.
+ */
+
+const DEFAULT_ORIGIN = 'http://localhost:3000';
+const HOST_PATTERN = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
+
+export type HeaderReader = { get(name: string): string | null };
+export type OriginEnv = Readonly<Record<string, string | undefined>>;
+
+/** Lowercase, trim, drop a trailing dot and a default :443 port; undefined if not a plain host[:port]. */
+function normalizeHost(raw: string | null | undefined): string | undefined {
+  const value = (raw ?? '').trim().toLowerCase().replace(/\.(?=$|:)/, '');
+  if (!value || !HOST_PATTERN.test(value)) return undefined;
+  try {
+    return new URL(`https://${value}`).host; // strips a default :443
+  } catch {
+    return undefined;
+  }
+}
+
+/** Default origin from AUTH_URL / NEXTAUTH_URL (path dropped). */
+export function defaultAuthOrigin(env: OriginEnv): string {
+  try {
+    return new URL(env.AUTH_URL || env.NEXTAUTH_URL || DEFAULT_ORIGIN).origin;
+  } catch {
+    return DEFAULT_ORIGIN;
+  }
+}
+
+/** Verified custom hostnames from APP_CUSTOM_DOMAINS; invalid entries are ignored. */
+export function customDomainHosts(env: OriginEnv): string[] {
+  return (env.APP_CUSTOM_DOMAINS ?? '')
+    .split(',')
+    .map((entry) => normalizeHost(entry))
+    .filter((host): host is string => Boolean(host));
+}
+
+/** First (client-facing) value of a possibly comma-separated forwarded header. */
+function firstValue(value: string | null): string | null {
+  return value ? value.split(',')[0] : null;
+}
+
+/**
+ * Resolve the origin to use for this request. Custom domains are https-only;
+ * the default host keeps the AUTH_URL origin (scheme included).
+ */
+export function resolveAuthOrigin(headers: HeaderReader, env: OriginEnv): string {
+  const defaultOrigin = defaultAuthOrigin(env);
+  const requested = [
+    headers.get('x-forwarded-host'),
+    headers.get('x-eai-custom-host'),
+    headers.get('host'),
+  ]
+    .map((value) => normalizeHost(firstValue(value)))
+    .find((host): host is string => Boolean(host));
+  if (!requested) return defaultOrigin;
+
+  if (requested === new URL(defaultOrigin).host) return defaultOrigin;
+  if (customDomainHosts(env).includes(requested)) return `https://${requested}`;
+  return defaultOrigin;
+}
