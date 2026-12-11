@@ -1,7 +1,7 @@
 import { Auth } from '@auth/core';
 import NextAuth, { type DefaultSession, type NextAuthConfig } from 'next-auth';
 import { NextRequest } from 'next/server';
-import { resolveAuthOrigin } from '@/lib/auth-origin';
+import { resolveAuthOrigin, resolveUseSecureCookies } from '@/lib/auth-origin';
 import MicrosoftEntraID from 'next-auth/providers/microsoft-entra-id';
 import type { JWT } from 'next-auth/jwt';
 
@@ -92,6 +92,8 @@ export const authConfig: NextAuthConfig = {
   // The effective origin is validated against an allow-list (see
   // src/lib/auth-origin.ts) before Auth.js sees the request.
   trustHost: true,
+  // Explicit and AUTH_URL-derived so handlers and auth() agree on cookie names.
+  useSecureCookies: resolveUseSecureCookies(process.env),
   providers: [
     MicrosoftEntraID({
       clientId: entraConfig.clientId,
@@ -192,7 +194,7 @@ export const { auth, signIn, signOut } = nextAuth;
 /** Auth.js basePath: the AUTH_URL path when set (e.g. /my-app/api/auth), else /api/auth. */
 function authBasePath(env: NodeJS.ProcessEnv): string {
   try {
-    const { pathname } = new URL(env.AUTH_URL || env.NEXTAUTH_URL || '');
+    const { pathname } = new URL(env.AUTH_URL ?? env.NEXTAUTH_URL ?? '');
     if (pathname !== '/') return pathname.replace(/\/+$/, '');
   } catch {
     // fall through to the Auth.js default

@@ -29,7 +29,7 @@ function normalizeHost(raw: string | null | undefined): string | undefined {
 /** Default origin from AUTH_URL / NEXTAUTH_URL (path dropped). */
 export function defaultAuthOrigin(env: OriginEnv): string {
   try {
-    return new URL(env.AUTH_URL || env.NEXTAUTH_URL || DEFAULT_ORIGIN).origin;
+    return new URL(env.AUTH_URL ?? env.NEXTAUTH_URL ?? DEFAULT_ORIGIN).origin;
   } catch {
     return DEFAULT_ORIGIN;
   }
@@ -66,4 +66,20 @@ export function resolveAuthOrigin(headers: HeaderReader, env: OriginEnv): string
   if (requested === new URL(defaultOrigin).host) return defaultOrigin;
   if (customDomainHosts(env).includes(requested)) return `https://${requested}`;
   return defaultOrigin;
+}
+
+/**
+ * Cookie security for every Auth.js entry point (handlers and auth()). Derived
+ * only from the AUTH_URL scheme so both read the same cookie names, even when a
+ * custom host is rewritten to https for the handler. Custom domains are
+ * https-only, so an http AUTH_URL alongside APP_CUSTOM_DOMAINS fails fast.
+ */
+export function resolveUseSecureCookies(env: OriginEnv): boolean {
+  const secure = new URL(defaultAuthOrigin(env)).protocol === 'https:';
+  if (!secure && customDomainHosts(env).length > 0) {
+    throw new Error(
+      'APP_CUSTOM_DOMAINS is set but AUTH_URL is not https: custom domains require an https AUTH_URL so session cookie names match across Auth.js handlers and auth().',
+    );
+  }
+  return secure;
 }
