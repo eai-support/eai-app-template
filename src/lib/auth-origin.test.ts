@@ -1,4 +1,4 @@
-import { customDomainHosts, resolveAuthOrigin } from './auth-origin';
+import { customDomainHosts, resolveAuthOrigin, resolveUseSecureCookies } from './auth-origin';
 
 const env = {
   AUTH_URL: 'https://app-abc.example.azurecontainerapps.io/my-app/api/auth',
@@ -94,5 +94,26 @@ describe('customDomainHosts', () => {
       'a.com',
       'd.com',
     ]);
+  });
+});
+
+describe('resolveUseSecureCookies', () => {
+  it('is true for an https AUTH_URL, with or without custom domains', () => {
+    expect(resolveUseSecureCookies(env)).toBe(true);
+    expect(resolveUseSecureCookies({ AUTH_URL: DEFAULT })).toBe(true);
+  });
+
+  it('is false for http AUTH_URL or no AUTH_URL without custom domains', () => {
+    expect(resolveUseSecureCookies({ AUTH_URL: 'http://localhost:3000/api/auth' })).toBe(false);
+    expect(resolveUseSecureCookies({})).toBe(false);
+  });
+
+  it('fails fast when custom domains are set but AUTH_URL is not https', () => {
+    expect(() =>
+      resolveUseSecureCookies({
+        AUTH_URL: 'http://localhost:3000',
+        APP_CUSTOM_DOMAINS: 'www.customer.com',
+      }),
+    ).toThrow(/APP_CUSTOM_DOMAINS.*AUTH_URL.*https/);
   });
 });

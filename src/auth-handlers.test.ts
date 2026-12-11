@@ -59,3 +59,62 @@ describe('Auth.js handlers', () => {
     expect(cookies.every((cookie) => !cookie?.options?.domain)).toBe(true);
   });
 });
+
+describe('cookie names written by handlers equal those auth() reads', () => {
+  /**
+   * The handler rewrites the request to the (possibly custom, https) host; auth()
+   * and getSession build their request URL from AUTH_URL. Both feed the same
+   * authConfig to @auth/core, so the cookie names must match across both URLs.
+   */
+  const csrfCookieNames = async (env: Record<string, string>, host: string) => {
+    jest.resetModules();
+    process.env = { ...originalEnv, AUTH_SECRET: 'test-secret' };
+    delete process.env.APP_CUSTOM_DOMAINS;
+    Object.assign(process.env, env);
+    const { Auth: actualAuth } = jest.requireActual('@auth/core') as typeof import('@auth/core');
+    const { authConfig: config } = await import('@/auth');
+    const names = async (origin: string) => {
+      const response = await actualAuth(new Request(`${origin}/api/auth/csrf`), {
+        ...config,
+        basePath: '/api/auth',
+        secret: 'test-secret',
+      });
+      return response.headers.getSetCookie().map((cookie) => cookie.split('=')[0]);
+    };
+    const authUrl = new URL(env.AUTH_URL);
+    const { resolveAuthOrigin } = await import('@/lib/auth-origin');
+    const handlerOrigin = resolveAuthOrigin(new Headers({ 'x-forwarded-host': host }), process.env);
+    return { handler: await names(handlerOrigin), session: await names(authUrl.origin) };
+  };
+
+  it('https AUTH_URL + custom host: secure names on both sides', async () => {
+    const { handler, session } = await csrfCookieNames(
+      {
+        AUTH_URL: 'https://app-abc.example.azurecontainerapps.io/api/auth',
+        APP_CUSTOM_DOMAINS: 'www.customer.com',
+      },
+      'www.customer.com',
+    );
+    expect(handler).toEqual(['__Host-authjs.csrf-token', '__Secure-authjs.callback-url']);
+    expect(session).toEqual(handler);
+  });
+
+  it('http localhost AUTH_URL without custom domains: plain names on both sides', async () => {
+    const { handler, session } = await csrfCookieNames(
+      { AUTH_URL: 'http://localhost:3000/api/auth' },
+      'localhost:3000',
+    );
+    expect(handler).toEqual(['authjs.csrf-token', 'authjs.callback-url']);
+    expect(session).toEqual(handler);
+  });
+
+  it('rejects http AUTH_URL combined with custom domains at config time', async () => {
+    jest.resetModules();
+    process.env = {
+      ...originalEnv,
+      AUTH_URL: 'http://localhost:3000/api/auth',
+      APP_CUSTOM_DOMAINS: 'www.customer.com',
+    };
+    await expect(import('@/auth')).rejects.toThrow(/APP_CUSTOM_DOMAINS/);
+  });
+});
