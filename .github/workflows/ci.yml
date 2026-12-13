@@ -136,18 +136,66 @@ jobs:
           npm run test:local-start -- --production-alias
 
   portability:
-    name: portability (${{ matrix.os }})
+    # Exact required check names: portability (ubuntu-latest|macos-latest|windows-latest).
+    # The ubuntu leg runs first. macOS and Windows reuse the same steps (YAML
+    # anchor) and only start after it passes. On PRs they run only when the
+    # ubuntu leg's scope step finds a change that can behave differently per
+    # OS (or ci:full is set). A skipped job still satisfies the required check.
+    # Every push to main and every workflow_dispatch runs all three OSes.
+    name: portability (ubuntu-latest)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       CYPRESS_INSTALL_BINARY: '0'
-    steps:
+    outputs:
+      desktop_required: ${{ steps.desktop-scope.outputs.desktop_required }}
+    steps: &portability-steps
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Decide whether macOS and Windows portability legs are needed
+        id: desktop-scope
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels) }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { appendFileSync } from 'node:fs';
+          const decide = () => {
+            if ((process.env.GITHUB_EVENT_NAME || '') !== 'pull_request') return 'push or dispatch';
+            if (['1', 'true', 'yes', 'on'].includes((process.env.EAI_FORCE_FULL_CI || '').toLowerCase())) return 'EAI_FORCE_FULL_CI';
+            let labels = [];
+            try { labels = JSON.parse(process.env.PR_LABELS_JSON || '[]') || []; } catch { return 'unreadable labels'; }
+            if (labels.some((l) => String(typeof l === 'string' ? l : l?.name || '').trim().toLowerCase() === 'ci:full')) return 'ci:full label';
+            const base = (process.env.PR_BASE_SHA || '').trim();
+            if (!/^[0-9a-f]{40}$/i.test(base)) return 'no PR base';
+            try {
+              execFileSync('git', ['cat-file', '-e', base + '^{commit}'], { stdio: 'ignore' });
+              const changed = execFileSync('git', ['diff', '--name-only', base, 'HEAD'], { encoding: 'utf8' })
+                .split(/\r?\n/).map((f) => f.trim()).filter(Boolean);
+              const hit = changed.find((f) => {
+                const lower = f.toLowerCase();
+                return ['package.json', 'package-lock.json', '.npmrc', '.gitattributes', 'tsconfig.json', 'eai.runtime.json', 'postcss.config.mjs', 'run.ps1', 'run.bat', 'run.sh'].includes(lower) ||
+                  lower.startsWith('next.config.') || lower.startsWith('.github/') || lower.startsWith('scripts/') ||
+                  lower.startsWith('packages/') || lower.startsWith('tests/portability') || lower.includes('cross-platform') || lower.includes('local-start');
+              });
+              if (hit) return 'changed ' + hit;
+              const diff = execFileSync('git', ['diff', '-U0', base, 'HEAD'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+              const platformLine = diff.split(/\r?\n/).find((line) => /^[+-](?![+-])/.test(line) &&
+                /process\.platform|darwin|win32|os\.(?:platform|homedir|tmpdir|EOL)|path\.(?:sep|posix|win32|delimiter)|chmod|symlink|realpath|spawn|execFile|child_process/i.test(line));
+              if (platformLine) return 'platform-specific diff line';
+              return '';
+            } catch {
+              return 'git diff failed';
+            }
+          };
+          const reason = decide();
+          console.log(reason ? 'macOS/Windows portability required: ' + reason : 'macOS/Windows portability not required for this PR (portable change only)');
+          if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'desktop_required=' + (reason ? 'true' : 'false') + '\n');
+          NODE
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -164,6 +212,26 @@ jobs:
         run: npm run build
       - name: Local production health check
         run: npm run test:local-start
+
+  portability-macos:
+    name: portability (macos-latest)
+    needs: portability
+    if: github.event_name != 'pull_request' || needs.portability.outputs.desktop_required == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+    steps: *portability-steps
+
+  portability-windows:
+    name: portability (windows-latest)
+    needs: portability
+    if: github.event_name != 'pull_request' || needs.portability.outputs.desktop_required == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+    steps: *portability-steps
 
   chromium:
     name: chromium (${{ matrix.os }}, x64)
