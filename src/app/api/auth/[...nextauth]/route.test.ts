@@ -25,12 +25,14 @@ describe.each(['', '/my-app'])('auth requests at base path %j', (basePath) => {
       'AUTH_SECRET',
       'AUTH_URL',
       'NEXTAUTH_URL',
+      'APP_CUSTOM_DOMAINS',
     ]) {
       delete process.env[name];
     }
   });
 
   it('shows local setup guidance before any Entra redirect', async () => {
+    process.env.AUTH_URL = 'https://app.example.test/api/auth';
     const { GET, POST } = await import('./route');
     const { handlers } = await import('@/auth');
     const response = await GET(
@@ -58,6 +60,39 @@ describe.each(['', '/my-app'])('auth requests at base path %j', (basePath) => {
     });
     expect(handlers.GET).not.toHaveBeenCalled();
     expect(handlers.POST).not.toHaveBeenCalled();
+  });
+
+  it('builds the setup-error redirect from the validated custom-domain origin', async () => {
+    Object.assign(process.env, {
+      AUTH_URL: 'https://app-abc.example.azurecontainerapps.io/api/auth',
+      APP_CUSTOM_DOMAINS: 'www.customer.com',
+    });
+    const { GET, POST } = await import('./route');
+    const redirect = await GET(
+      new NextRequest('https://internal:3000/api/auth/signin/microsoft-entra-id', {
+        headers: { 'x-forwarded-host': 'www.customer.com' },
+      }),
+    );
+    expect(redirect.headers.get('location')).toBe(
+      `https://www.customer.com${basePath}/auth/error?error=AuthSetupRequired`,
+    );
+    const json = await POST(
+      new NextRequest('https://internal:3000/api/auth/signin/microsoft-entra-id', {
+        method: 'POST',
+        headers: { 'x-forwarded-host': 'www.customer.com', 'X-Auth-Return-Redirect': '1' },
+      }),
+    );
+    expect((await json.json()).url).toBe(
+      `https://www.customer.com${basePath}/auth/error?error=AuthSetupRequired`,
+    );
+    const spoofed = await GET(
+      new NextRequest('https://internal:3000/api/auth/signin/microsoft-entra-id', {
+        headers: { 'x-forwarded-host': 'evil.example' },
+      }),
+    );
+    expect(spoofed.headers.get('location')).toBe(
+      `https://app-abc.example.azurecontainerapps.io${basePath}/auth/error?error=AuthSetupRequired`,
+    );
   });
 
   it('keeps anonymous session reads available without auth configuration', async () => {
@@ -113,13 +148,16 @@ describe.each(['', '/my-app'])('auth requests at base path %j', (basePath) => {
         if (AUTH_URL !== undefined) process.env.AUTH_URL = AUTH_URL;
         const { GET, POST } = await import('./route');
         const { handlers } = await import('@/auth');
+        const origin = AUTH_URL?.startsWith('https://')
+          ? new URL(AUTH_URL).origin
+          : 'http://localhost:3000';
         const callback = await GET(
           new NextRequest(
             'https://app.example.test/api/auth/callback/microsoft-entra-id',
           ),
         );
         expect(callback.headers.get('location')).toBe(
-          `https://app.example.test${basePath}/auth/error?error=AuthSetupRequired`,
+          `${origin}${basePath}/auth/error?error=AuthSetupRequired`,
         );
         const signin = await POST(
           new NextRequest(
