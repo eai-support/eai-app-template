@@ -193,6 +193,25 @@ describe('ChatModule', () => {
       expect(url).toStartWith('/api/eai/');
       expect(url).not.toContain('/stream/');
     });
+
+    it('forwards string runtime_context and ai_config for self-serve platform AI calls', async () => {
+      mockFetch.mockResolvedValueOnce({ ok: true, status: 200 });
+
+      await chat.send({
+        workflowId: 'change-impact-assessment',
+        stage: 'draft-scores',
+        message: 'Draft initial impact scores.',
+        params: {},
+        runtime_context: 'You are a change impact assessment assistant.',
+        ai_config: { model: 'gpt-5.2' },
+      });
+
+      const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(body.runtime_context).toBe(
+        'You are a change impact assessment assistant.',
+      );
+      expect(body.ai_config).toEqual({ model: 'gpt-5.2' });
+    });
   });
 });
 
