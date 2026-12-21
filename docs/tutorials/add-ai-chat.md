@@ -20,8 +20,7 @@ it should not call model providers or downstream platform services directly.
 - A working app project. See [Build a Task Tracker](/docs/tutorials/build-a-task-tracker).
 - Authenticated with `eai login`.
 - A selected workspace with Object Types seeded to the platform.
-- A platform workflow ID supplied by onboarding, workspace configuration, or
-  `eai workflow status`.
+- A workflow key and stage name for your app (for example `task-workflow` and `chat`). Platform AI is connected by default — you do not need an operator-bound workflow from `eai workflow status` to call `useChat`.
 
 ## Step 1: Understand The Public Boundary
 
@@ -40,17 +39,30 @@ Key concepts:
 - **Stage**: A step within that workflow, such as `chat`.
 - **Conversation**: A stable `conversation_id` used for multi-turn context.
 
-## Step 2: Confirm The Workflow
+## Step 2: Choose How Your Prompt Is Provided
 
-Use the CLI before wiring UI to the workflow:
+Platform AI works out of the box through `/api/eai/v4/ai/chat/...` on every
+workspace (including the free Experiment plan) using either of two self-serve
+options:
 
-```bash
-eai workflow status <workflow-key> --workspace <workspace-id>
-eai chat send "What can you help me with?" --workflow <workflow-id> --workspace <workspace-id>
-```
+1. **Direct from your app (zero Admin Portal setup):** Pick any workflow key and
+   stage (for example `task-workflow` and `chat`) and pass a string
+   `runtime_context` (your system prompt) together with `ai_config` (for example
+   `{ model: 'gpt-5.2' }`) to `useChat(workflowId, stage)`.
+2. **Managed in Admin Portal:** Create a prompt under **Workspace settings →
+   Advanced Settings → Prompt configuration** for your chosen `workflowId` and
+   `stage` (leaving Model Profile on **Default** or choosing a configured
+   profile), then call `useChat(workflowId, stage)` without `ai_config`.
 
-Store runtime IDs in local or deployment environment configuration, not in
-committed source.
+> **Note on `eai workflow status`:** `eai workflow status <workflow-key>` only
+> checks operator-managed server bindings and returns `runtime_workflow_not_bound`
+> for custom app workflows. That status is expected for custom apps and does not
+> block `useChat`. Similarly, `paid_upgrade_required` on builder readiness does
+> not block direct `/api/eai/v4/ai/chat/...` calls within your workspace's
+> included credits.
+
+Store any environment-specific workflow IDs in local or deployment environment
+configuration, not in committed source.
 
 ## Step 3: Build The Chat Page
 

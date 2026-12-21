@@ -257,7 +257,7 @@ export interface ChatMessage {
   conversation_id: string;
   /** Parameters dict. Maps to ChatRequest.params. REQUIRED, use {} if none. */
   params: Record<string, unknown>;
-  runtime_context?: Record<string, unknown>;
+  runtime_context?: string | Record<string, unknown>;
   message_history?: Array<{ role: string; content: string }>;
   ai_config?: Record<string, unknown>;
   vertical_key?: string;
@@ -287,7 +287,7 @@ export interface ChatStreamOptions {
   conversationId?: string;
   /** Use {} if no params needed. */
   params?: Record<string, unknown>;
-  runtime_context?: Record<string, unknown>;
+  runtime_context?: string | Record<string, unknown>;
   message_history?: Array<{ role: string; content: string }>;
   ai_config?: Record<string, unknown>;
   vertical_key?: string;
