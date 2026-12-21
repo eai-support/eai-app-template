@@ -80,11 +80,18 @@ describe('resolveAuthOrigin', () => {
     ).toBe(DEFAULT);
   });
 
-  it('falls back to localhost without AUTH_URL', () => {
+  it('falls back to localhost without AUTH_URL, preserving local loopback ports only when unconfigured', () => {
     expect(resolveAuthOrigin(headers({ host: 'evil.example' }), {})).toBe('http://localhost:3000');
     expect(resolveAuthOrigin(headers({ host: 'localhost:3000' }), {})).toBe(
       'http://localhost:3000',
     );
+    expect(resolveAuthOrigin(headers({ host: '127.0.0.1:3107' }), {})).toBe(
+      'http://127.0.0.1:3107',
+    );
+    expect(resolveAuthOrigin(headers({ host: 'localhost:3107' }), {})).toBe(
+      'http://localhost:3107',
+    );
+    expect(resolveAuthOrigin(headers({ 'x-forwarded-host': '127.0.0.1:3107' }), env)).toBe(DEFAULT);
   });
 });
 

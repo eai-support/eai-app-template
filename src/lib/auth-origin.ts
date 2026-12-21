@@ -26,13 +26,30 @@ function normalizeHost(raw: string | null | undefined): string | undefined {
   }
 }
 
+/** Valid origin from AUTH_URL / NEXTAUTH_URL when configured (path dropped). */
+function configuredAuthOrigin(env: OriginEnv): string | undefined {
+  const raw = env.AUTH_URL ?? env.NEXTAUTH_URL;
+  if (!raw) return undefined;
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+/** True only for local loopback host[:port] values (localhost / 127.0.0.1). */
+function isLoopbackHost(host: string): boolean {
+  try {
+    const { hostname } = new URL(`http://${host}`);
+    return hostname === 'localhost' || hostname === '127.0.0.1';
+  } catch {
+    return false;
+  }
+}
+
 /** Default origin from AUTH_URL / NEXTAUTH_URL (path dropped). */
 export function defaultAuthOrigin(env: OriginEnv): string {
-  try {
-    return new URL(env.AUTH_URL ?? env.NEXTAUTH_URL ?? DEFAULT_ORIGIN).origin;
-  } catch {
-    return DEFAULT_ORIGIN;
-  }
+  return configuredAuthOrigin(env) ?? DEFAULT_ORIGIN;
 }
 
 /** Verified custom hostnames from APP_CUSTOM_DOMAINS; invalid entries are ignored. */
@@ -50,10 +67,13 @@ function firstValue(value: string | null): string | null {
 
 /**
  * Resolve the origin to use for this request. Custom domains are https-only;
- * the default host keeps the AUTH_URL origin (scheme included).
+ * the default host keeps the AUTH_URL origin (scheme included). When no
+ * AUTH_URL/NEXTAUTH_URL is configured (e.g. unconfigured local dev on a
+ * non-3000 port), loopback hosts stay on their local http origin.
  */
 export function resolveAuthOrigin(headers: HeaderReader, env: OriginEnv): string {
-  const defaultOrigin = defaultAuthOrigin(env);
+  const configured = configuredAuthOrigin(env);
+  const defaultOrigin = configured ?? DEFAULT_ORIGIN;
   const requested = [
     headers.get('x-forwarded-host'),
     headers.get('x-eai-custom-host'),
@@ -64,6 +84,7 @@ export function resolveAuthOrigin(headers: HeaderReader, env: OriginEnv): string
   if (!requested) return defaultOrigin;
 
   if (requested === new URL(defaultOrigin).host) return defaultOrigin;
+  if (!configured && isLoopbackHost(requested)) return `http://${requested}`;
   if (customDomainHosts(env).includes(requested)) return `https://${requested}`;
   return defaultOrigin;
 }

@@ -95,6 +95,18 @@ describe.each(['', '/my-app'])('auth requests at base path %j', (basePath) => {
     );
   });
 
+  it('keeps unconfigured local loopback sign-in redirects on the active loopback port', async () => {
+    const { GET } = await import('./route');
+    const redirect = await GET(
+      new NextRequest('http://127.0.0.1:3107/api/auth/signin/microsoft-entra-id', {
+        headers: { host: '127.0.0.1:3107' },
+      }),
+    );
+    expect(redirect.headers.get('location')).toBe(
+      `http://127.0.0.1:3107${basePath}/auth/error?error=AuthSetupRequired`,
+    );
+  });
+
   it('keeps anonymous session reads available without auth configuration', async () => {
     const { GET } = await import('./route');
     const { handlers } = await import('@/auth');
