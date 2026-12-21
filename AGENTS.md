@@ -30,6 +30,9 @@ configured base paths, deterministic Object Types and managed deployment.
 - `EAI_TRUSTED_PROXY_COUNT` picks which `X-Forwarded-For` entry the sign-in lookup
   limit counts. Leave it unset (1, the Container Apps ingress hop). Set 2 only when
   the app receives traffic from Front Door alone; otherwise callers can forge it.
+- `APP_CUSTOM_DOMAINS` (comma-separated verified hostnames) plus the `AUTH_URL` host form
+  the only origins Auth.js and Entra logout honor from `X-Forwarded-Host`/`X-EAI-Custom-Host`
+  (`src/lib/auth-origin.ts`); other hosts fall back to `AUTH_URL`. Cookies stay host-only; `useSecureCookies` follows the `AUTH_URL` scheme and `APP_CUSTOM_DOMAINS` requires an https `AUTH_URL`.
 - Keep the current managed workflow fixture and its reviewed digest synchronized.
 - Ubuntu builds include optional native CSS packages and verify their presence.
 - Retain audit JSON and fail on high/critical findings or registry errors.

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { handlers } from '@/auth';
+import { resolveAuthOrigin } from '@/lib/auth-origin';
 import {
   AUTH_SETUP_GUIDANCE,
   AUTH_SETUP_REQUIRED,
@@ -43,7 +44,7 @@ function authSetupResponse(req: NextRequest): NextResponse | undefined {
   }
   if (missingSigninSettings(process.env).length === 0) return undefined;
 
-  const url = new URL(`${APP_BASE_PATH}/auth/error`, req.url);
+  const url = new URL(`${APP_BASE_PATH}/auth/error`, resolveAuthOrigin(req.headers, process.env));
   url.searchParams.set('error', 'AuthSetupRequired');
   if (
     req.headers.has('X-Auth-Return-Redirect') ||

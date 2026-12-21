@@ -1,7 +1,9 @@
 import { auth } from '@/auth';
+import { resolveAuthOrigin } from '@/lib/auth-origin';
 
-export async function GET() {
-  const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+export async function GET(request: Request) {
+  // Validated origin: custom domain when allow-listed, else the default AUTH_URL origin.
+  const baseUrl = resolveAuthOrigin(request.headers, process.env);
   let redirectUrl = baseUrl;
 
   console.log('[entra-logout] Starting logout, baseUrl:', baseUrl);
