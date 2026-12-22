@@ -1,6 +1,7 @@
 import {
   requestClientFingerprint,
   requestClientIp,
+  requestHasSameOrigin,
   validateSubmissionPatch,
 } from './public-guards';
 
@@ -66,5 +67,52 @@ describe('generated workflow public request guards', () => {
 
     expect(requestClientIp(headers)).toBe('192.0.2.10');
     expect(requestClientFingerprint(headers)).toMatch(/^sha256:[a-f0-9]{64}$/);
+  });
+
+  describe('same-origin check behind the Container Apps ingress', () => {
+    const APP_HOST = 'app-abc.example.azurecontainerapps.io';
+    const env = {
+      AUTH_URL: `https://${APP_HOST}`,
+      APP_CUSTOM_DOMAINS: 'www.customer.com',
+    };
+    // The ingress replaces X-Forwarded-Host with the app's own host.
+    const allowed = (origin: string | null, customHost?: string) =>
+      requestHasSameOrigin(
+        {
+          headers: new Headers({
+            'x-forwarded-proto': 'https',
+            'x-forwarded-host': APP_HOST,
+            ...(origin ? { origin } : {}),
+            ...(customHost ? { 'x-eai-custom-host': customHost } : {}),
+          }),
+          nextUrl: { origin: 'https://internal:3000' },
+        },
+        env,
+      );
+
+    it('accepts the default address and a verified custom domain', () => {
+      expect(allowed(`https://${APP_HOST}`)).toBe(true);
+      expect(allowed('https://www.customer.com', 'www.customer.com')).toBe(
+        true,
+      );
+    });
+
+    it.each([
+      ['no browser origin', null, 'www.customer.com'],
+      [
+        'another site on the custom domain',
+        'https://evil.example',
+        'www.customer.com',
+      ],
+      ['an unlisted custom host', 'https://evil.example', 'evil.example'],
+      ['a plain-http page', 'http://www.customer.com', 'www.customer.com'],
+      [
+        'a custom domain page calling the default address',
+        'https://www.customer.com',
+        undefined,
+      ],
+    ])('rejects %s', (_case, origin, customHost) => {
+      expect(allowed(origin, customHost)).toBe(false);
+    });
   });
 });

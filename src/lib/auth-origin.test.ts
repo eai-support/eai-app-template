@@ -20,6 +20,21 @@ describe('resolveAuthOrigin', () => {
     );
   });
 
+  // Container Apps ingress replaces X-Forwarded-Host with the app's own host, so on a
+  // custom domain the app sees both headers and only X-EAI-Custom-Host names the domain.
+  it('prefers an allow-listed X-EAI-Custom-Host over the ingress-set X-Forwarded-Host', () => {
+    const appHost = new URL(DEFAULT).host;
+    const behindIngress = (customHost: string) =>
+      resolveAuthOrigin(
+        headers({ 'x-forwarded-host': appHost, 'x-eai-custom-host': customHost, host: appHost }),
+        env,
+      );
+    expect(behindIngress('www.customer.com')).toBe('https://www.customer.com');
+    expect(behindIngress('evil.example')).toBe(DEFAULT);
+    expect(behindIngress('www.customer.com:8443')).toBe(DEFAULT);
+    expect(behindIngress('')).toBe(DEFAULT);
+  });
+
   it('keeps the default host origin, ignoring the AUTH_URL path', () => {
     const request = headers({ 'x-forwarded-host': 'app-abc.example.azurecontainerapps.io' });
     expect(resolveAuthOrigin(request, env)).toBe(DEFAULT);

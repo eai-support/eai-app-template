@@ -1,12 +1,14 @@
 /**
- * Per-request public origin for Auth.js callbacks and Entra logout.
+ * Per-request public origin for Auth.js callbacks, Entra logout and the
+ * workflow-assistant same-origin guard.
  *
- * Azure Front Door overwrites X-Forwarded-Host and X-EAI-Custom-Host with the
- * edge-verified custom hostname (TenantInfra custom-domain contract). We honour
- * those headers only when the host is in the allow-list: the default app host
- * from AUTH_URL plus the verified hostnames in APP_CUSTOM_DOMAINS
+ * Azure Front Door sets X-EAI-Custom-Host to the edge-verified custom hostname
+ * (TenantInfra custom-domain contract). It is read first because the Container
+ * Apps ingress behind Front Door replaces X-Forwarded-Host with the app's own
+ * host. Headers count only when the host is in the allow-list: the default app
+ * host from AUTH_URL plus the verified hostnames in APP_CUSTOM_DOMAINS
  * (comma-separated). Anything else falls back to the default AUTH_URL origin,
- * so a forged Host/X-Forwarded-Host can never steer a redirect elsewhere.
+ * so a forged host header can never steer a redirect elsewhere.
  */
 
 const DEFAULT_ORIGIN = 'http://localhost:3000';
@@ -65,6 +67,12 @@ function firstValue(value: string | null): string | null {
   return value ? value.split(',')[0] : null;
 }
 
+/** Https origin of the custom domain Front Door names in X-EAI-Custom-Host, when allow-listed. */
+export function edgeCustomOrigin(headers: HeaderReader, env: OriginEnv): string | undefined {
+  const host = normalizeHost(firstValue(headers.get('x-eai-custom-host')));
+  return host && customDomainHosts(env).includes(host) ? `https://${host}` : undefined;
+}
+
 /**
  * Resolve the origin to use for this request. Custom domains are https-only;
  * the default host keeps the AUTH_URL origin (scheme included). When no
@@ -72,13 +80,12 @@ function firstValue(value: string | null): string | null {
  * non-3000 port), loopback hosts stay on their local http origin.
  */
 export function resolveAuthOrigin(headers: HeaderReader, env: OriginEnv): string {
+  const customOrigin = edgeCustomOrigin(headers, env);
+  if (customOrigin) return customOrigin;
+
   const configured = configuredAuthOrigin(env);
   const defaultOrigin = configured ?? DEFAULT_ORIGIN;
-  const requested = [
-    headers.get('x-forwarded-host'),
-    headers.get('x-eai-custom-host'),
-    headers.get('host'),
-  ]
+  const requested = [headers.get('x-forwarded-host'), headers.get('host')]
     .map((value) => normalizeHost(firstValue(value)))
     .find((host): host is string => Boolean(host));
   if (!requested) return defaultOrigin;

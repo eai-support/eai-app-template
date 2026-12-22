@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
+import { edgeCustomOrigin, type OriginEnv } from '@/lib/auth-origin';
 
 const MAX_FORM_DATA_CHARS = 256 * 1024;
 const MAX_TEXT_LENGTH = 200;
@@ -55,13 +56,20 @@ function forwardedOrigin(headers: Headers): string | null {
   return canonicalHttpOrigin(`${protocol.toLowerCase()}://${host}`);
 }
 
-/** Accepts the browser origin or the rightmost origin appended by the ingress proxy. */
-export function requestHasSameOrigin(request: OriginAwareRequest): boolean {
+/**
+ * Accepts the app's own origin, the origin reported by the ingress proxy, or the
+ * verified custom domain Front Door served the request on.
+ */
+export function requestHasSameOrigin(
+  request: OriginAwareRequest,
+  env: OriginEnv = process.env,
+): boolean {
   const browserOrigin = canonicalHttpOrigin(request.headers.get('origin'));
   if (!browserOrigin) return false;
   return (
     browserOrigin === canonicalHttpOrigin(request.nextUrl.origin) ||
-    browserOrigin === forwardedOrigin(request.headers)
+    browserOrigin === forwardedOrigin(request.headers) ||
+    browserOrigin === edgeCustomOrigin(request.headers, env)
   );
 }
 
