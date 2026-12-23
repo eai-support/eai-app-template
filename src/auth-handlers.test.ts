@@ -71,6 +71,58 @@ describe('Auth.js handlers', () => {
     const cookies = Object.values(authConfig.cookies ?? {});
     expect(cookies.every((cookie) => !cookie?.options?.domain)).toBe(true);
   });
+
+  it('neutralizes an external callbackUrl through Auth.js even when APP_BASE_PATH is empty', async () => {
+    jest.resetModules();
+    process.env = {
+      ...originalEnv,
+      AUTH_URL: 'https://app-abc.example.azurecontainerapps.io/api/auth',
+      AUTH_SECRET: 'test-secret',
+      APP_CUSTOM_DOMAINS: 'www.customer.com',
+    };
+    delete process.env.APP_BASE_PATH;
+    const { Auth: actualAuth } = jest.requireActual('@auth/core') as typeof import('@auth/core');
+    const { authConfig: freshConfig } = await import('@/auth');
+    const csrfResponse = await actualAuth(
+      new Request(
+        'https://www.customer.com/api/auth/csrf?callbackUrl=' +
+          encodeURIComponent('https://evil.example/phish'),
+      ),
+      {
+        ...freshConfig,
+        basePath: '/api/auth',
+        secret: 'test-secret',
+      },
+    );
+    const cookies = csrfResponse.headers.getSetCookie();
+    const callbackCookie = cookies.find((cookie) => cookie.startsWith('__Secure-authjs.callback-url='));
+    expect(callbackCookie).toBeDefined();
+    expect(decodeURIComponent(callbackCookie!)).toContain('=https://www.customer.com;');
+    expect(decodeURIComponent(callbackCookie!)).not.toContain('evil.example');
+
+    const { csrfToken } = (await csrfResponse.json()) as { csrfToken: string };
+    const cookieHeader = cookies.map((cookie) => cookie.split(';')[0]).join('; ');
+    const signOutResponse = await actualAuth(
+      new Request('https://www.customer.com/api/auth/signout', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          cookie: cookieHeader,
+        },
+        body: new URLSearchParams({
+          csrfToken,
+          callbackUrl: 'https://evil.example/phish',
+        }),
+      }),
+      {
+        ...freshConfig,
+        basePath: '/api/auth',
+        secret: 'test-secret',
+      },
+    );
+    expect(signOutResponse.status).toBe(302);
+    expect(signOutResponse.headers.get('location')).toBe('https://www.customer.com');
+  });
 });
 
 describe('cookie names written by handlers equal those auth() reads', () => {
