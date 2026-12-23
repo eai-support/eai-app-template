@@ -42,6 +42,19 @@ describe('Auth.js handlers', () => {
     });
   });
 
+  it('uses the custom domain when the ingress reports the default host', async () => {
+    await handlers.POST(
+      new NextRequest('https://internal:3000/api/auth/signin/microsoft-entra-id', {
+        method: 'POST',
+        headers: {
+          'x-forwarded-host': 'app-abc.example.azurecontainerapps.io',
+          'x-eai-custom-host': 'www.customer.com',
+        },
+      }),
+    );
+    expect(lastRequest().url).toBe('https://www.customer.com/api/auth/signin/microsoft-entra-id');
+  });
+
   it('sends a spoofed host to the default AUTH_URL origin', async () => {
     await handlers.POST(
       new NextRequest('https://internal:3000/api/auth/callback/microsoft-entra-id', {

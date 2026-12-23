@@ -6,9 +6,9 @@
       "features": [
         {
           "id": "custom-domain-auth-origin",
-          "description": "Auth.js callbacks and Entra logout use the request host only when it is the AUTH_URL host or an APP_CUSTOM_DOMAINS entry; unknown hosts fall back to AUTH_URL and cookies stay host-only (Issues2025#3808 AC-7).",
-          "owned_paths": ["src/lib/auth-origin.ts", "src/auth.ts", "src/app/api/auth/entra-logout/route.ts"],
-          "required_repo_tests": ["src/lib/auth-origin.test.ts", "src/auth-handlers.test.ts", "src/app/api/auth/entra-logout/route.test.ts"],
+          "description": "Auth.js callbacks and Entra logout use the request host only when it is the AUTH_URL host or an APP_CUSTOM_DOMAINS entry, reading X-EAI-Custom-Host first because the ingress resets X-Forwarded-Host; the workflow-assistant same-origin guard also accepts that custom host; unknown hosts fall back to AUTH_URL and cookies stay host-only (Issues2025#3808 AC-7).",
+          "owned_paths": ["src/lib/auth-origin.ts", "src/auth.ts", "src/app/api/auth/entra-logout/route.ts", "src/lib/generated-workflow/public-guards.ts"],
+          "required_repo_tests": ["src/lib/auth-origin.test.ts", "src/auth-handlers.test.ts", "src/app/api/auth/entra-logout/route.test.ts", "src/lib/generated-workflow/public-guards.test.ts"],
           "required_ci_checks": ["validate"],
           "required_cross_service_surfaces": ["tenant-infra"],
           "required_deployed_contracts": []
