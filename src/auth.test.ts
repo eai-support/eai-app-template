@@ -124,14 +124,50 @@ describe('Entra auth compatibility', () => {
   });
 
   it.each([
-    ['', '/dashboard', '/dashboard'],
+    ['', '/', 'https://app.example.test/'],
+    ['', '/dashboard', 'https://app.example.test/dashboard'],
+    ['', '/dashboard?tab=1#top', 'https://app.example.test/dashboard?tab=1#top'],
+    ['', 'https://app.example.test/dashboard', 'https://app.example.test/dashboard'],
+    ['', 'https://outside.example.test/phish', 'https://app.example.test'],
+    ['', '//outside.example.test/phish', 'https://app.example.test'],
+    ['', '/\\outside.example.test/phish', 'https://app.example.test'],
+    ['', '///outside.example.test/phish', 'https://app.example.test'],
+    ['', '/\t/outside.example.test/phish', 'https://app.example.test'],
+    ['', 'javascript:alert(1)', 'https://app.example.test'],
+    ['', 'blob:https://app.example.test/123', 'https://app.example.test'],
+    ['', 'http://app.example.test/dashboard', 'https://app.example.test'],
+    ['', 'https://app.example.test.evil.test/dashboard', 'https://app.example.test'],
+    ['', 'https://user:pass@app.example.test/dashboard', 'https://app.example.test'],
+    ['', 'relative-without-slash', 'https://app.example.test'],
     ['/my-app/', '/', 'https://app.example.test/my-app'],
     ['/my-app', '/dashboard', 'https://app.example.test/my-app/dashboard'],
+    ['/my-app', '/my-app/dashboard?tab=1', 'https://app.example.test/my-app/dashboard?tab=1'],
     ['/my-app', 'https://app.example.test/dashboard', 'https://app.example.test/my-app/dashboard'],
     ['/my-app', 'https://app.example.test/my-app/dashboard', 'https://app.example.test/my-app/dashboard'],
+    ['/my-app', 'https://app.example.test/my-app?tab=1', 'https://app.example.test/my-app?tab=1'],
+    ['/my-app', 'https://app.example.test/my-app-other', 'https://app.example.test/my-app/my-app-other'],
     ['/my-app', 'https://outside.example.test/', 'https://app.example.test/my-app'],
-  ])('preserves redirects for base path %s and URL %s', async (basePath, url, expected) => {
+    ['/my-app', '//outside.example.test/phish', 'https://app.example.test/my-app'],
+    ['/my-app', '/\\outside.example.test/phish', 'https://app.example.test/my-app'],
+    ['/my-app', 'blob:https://app.example.test/123', 'https://app.example.test/my-app'],
+  ])('enforces same-origin redirects for base path %j and URL %j', async (basePath, url, expected) => {
     process.env.APP_BASE_PATH = basePath;
     expect(await config.callbacks!.redirect!({ url, baseUrl: 'https://app.example.test' })).toBe(expected);
+  });
+
+  it('keeps custom-domain redirects on the active custom host and blocks cross-host redirects', async () => {
+    process.env.APP_BASE_PATH = '';
+    expect(
+      await config.callbacks!.redirect!({
+        url: 'https://www.customer.com/cases?open=1',
+        baseUrl: 'https://www.customer.com',
+      }),
+    ).toBe('https://www.customer.com/cases?open=1');
+    expect(
+      await config.callbacks!.redirect!({
+        url: 'https://app-abc.example.azurecontainerapps.io/cases',
+        baseUrl: 'https://www.customer.com',
+      }),
+    ).toBe('https://www.customer.com');
   });
 });

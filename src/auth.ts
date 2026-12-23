@@ -88,6 +88,80 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
   }
 }
 
+function normalizeBasePath(rawBasePath: string | undefined): string {
+  const trimmed = (rawBasePath ?? '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+}
+
+/**
+ * Constrain Auth.js redirects (callbackUrl, sign-out redirectTo, pages.signIn)
+ * to the validated request origin and prepend APP_BASE_PATH when mounted under
+ * a subpath. Never returns an external, protocol-relative, or malformed target,
+ * even when APP_BASE_PATH is empty.
+ */
+function resolveSafeRedirect(
+  url: string,
+  baseUrl: string,
+  rawBasePath: string | undefined,
+): string {
+  const basePath = normalizeBasePath(rawBasePath);
+  let base: URL;
+  try {
+    base = new URL(baseUrl);
+  } catch {
+    return basePath || '/';
+  }
+  if (base.protocol !== 'https:' && base.protocol !== 'http:') {
+    return basePath || '/';
+  }
+
+  const fallback = `${base.origin}${basePath}`;
+  const trimmed = url.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) {
+    return fallback;
+  }
+
+  let target: URL;
+  if (trimmed.startsWith('/')) {
+    // Reject protocol-relative (`//evil.example`) and backslash-prefixed (`/\evil.example`) paths.
+    if (trimmed.startsWith('//') || /^\/+\\/.test(trimmed)) {
+      return fallback;
+    }
+    try {
+      target = new URL(trimmed, base.origin);
+    } catch {
+      return fallback;
+    }
+  } else {
+    try {
+      target = new URL(trimmed);
+    } catch {
+      return fallback;
+    }
+  }
+
+  if (
+    target.protocol !== base.protocol ||
+    target.origin !== base.origin ||
+    target.username ||
+    target.password
+  ) {
+    return fallback;
+  }
+
+  if (!basePath) {
+    return target.href;
+  }
+
+  if (target.pathname === basePath || target.pathname.startsWith(`${basePath}/`)) {
+    return target.href;
+  }
+
+  const prefixedPath = `${basePath}${target.pathname === '/' ? '' : target.pathname}`;
+  return `${base.origin}${prefixedPath}${target.search}${target.hash}`;
+}
+
 export const authConfig: NextAuthConfig = {
   // The effective origin is validated against an allow-list (see
   // src/lib/auth-origin.ts) before Auth.js sees the request.
@@ -109,25 +183,8 @@ export const authConfig: NextAuthConfig = {
     }),
   ],
   callbacks: {
-    // Auth.js redirects (post-sign-in callbackUrl, sign-out redirectTo,
-    // pages.signIn) live outside Next.js's <Link>/router and don't
-    // automatically pick up basePath. Prepend APP_BASE_PATH to in-app
-    // paths so callers can write `callbackUrl: '/dashboard'` and land
-    // at `/my-app/dashboard` instead of `/dashboard` (which 404s).
-    // No-op when APP_BASE_PATH is empty (root mount).
     async redirect({ url, baseUrl }) {
-      const basePath = (process.env.APP_BASE_PATH ?? '').replace(/\/+$/, '');
-      if (!basePath) return url;
-      if (url.startsWith(`${baseUrl}${basePath}/`) || url === `${baseUrl}${basePath}`) {
-        return url;
-      }
-      if (url.startsWith('/')) {
-        return `${baseUrl}${basePath}${url === '/' ? '' : url}`;
-      }
-      if (url.startsWith(`${baseUrl}/`) || url === baseUrl) {
-        return url.replace(baseUrl, `${baseUrl}${basePath}`);
-      }
-      return `${baseUrl}${basePath}`;
+      return resolveSafeRedirect(url, baseUrl, process.env.APP_BASE_PATH);
     },
     async jwt({ token, account, user }) {
       // Initial sign in
