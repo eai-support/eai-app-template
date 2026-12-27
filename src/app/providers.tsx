@@ -6,6 +6,7 @@ import { DemoProvider } from '@enterpriseaigroup/demo';
 import type { EAIConfig } from '@enterpriseaigroup/core';
 
 import { TenantBranding } from '@/components/tenant-branding';
+import { WorkspaceLogo } from '@/components/workspace-logo';
 import { WorkspaceGate } from '@/components/workspace/workspace-gate';
 
 interface ProvidersProps {
@@ -41,11 +42,13 @@ export function Providers({ children, tenants, groupMode }: ProvidersProps) {
         {groupMode ? (
           <WorkspaceGate>
             <TenantBranding />
+            <WorkspaceLogo />
             {children}
           </WorkspaceGate>
         ) : (
           <>
             <TenantBranding />
+            <WorkspaceLogo />
             {children}
           </>
         )}

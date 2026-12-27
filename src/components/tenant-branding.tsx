@@ -8,6 +8,7 @@ import {
   applyTenantBranding,
   brandingFromCompanyProfile,
   companyProfileUrl,
+  type TenantBranding as Branding,
 } from '@/lib/tenant-branding';
 
 const BASE_PATH = (process.env.NEXT_PUBLIC_APP_BASE_PATH ?? '').replace(
@@ -26,17 +27,32 @@ function firstTenantId(config: unknown): string | undefined {
   return undefined;
 }
 
-/** After sign-in, apply the workspace company-profile colours to the theme. */
+function brandingFromConfig(config: unknown): Branding | undefined {
+  if (!config || typeof config !== 'object') return undefined;
+  const branding = (config as { branding?: Branding }).branding;
+  return branding && typeof branding === 'object' ? branding : undefined;
+}
+
+function applyChrome(branding: Branding | undefined) {
+  applyTenantBranding(branding);
+  if (branding?.displayName) document.title = branding.displayName;
+  if (branding?.logoUrl) {
+    let icon = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+    if (!icon) {
+      icon = document.createElement('link');
+      icon.rel = 'icon';
+      document.head.appendChild(icon);
+    }
+    icon.href = branding.logoUrl;
+  }
+}
+
+/** Apply workspace branding at load, then refresh after sign-in or a workspace choice. */
 export function TenantBranding() {
   const { status } = useSession();
   const activeWorkspaceId = useActiveWorkspaceId();
 
   useEffect(() => {
-    if (status !== 'authenticated') {
-      applyTenantBranding(undefined);
-      return;
-    }
-
     const controller = new AbortController();
 
     async function load() {
@@ -46,8 +62,13 @@ export function TenantBranding() {
           signal: controller.signal,
         });
         if (!configResponse.ok) return;
-        const tenantId =
-          activeWorkspaceId ?? firstTenantId(await configResponse.json());
+        const config = await configResponse.json();
+        const fromConfig = brandingFromConfig(config);
+        if (fromConfig) applyChrome(fromConfig);
+
+        if (status !== 'authenticated') return;
+
+        const tenantId = activeWorkspaceId ?? firstTenantId(config);
         if (!tenantId) return;
 
         const profileResponse = await fetch(
@@ -60,10 +81,7 @@ export function TenantBranding() {
           tenantId,
           BASE_PATH,
         );
-        applyTenantBranding(branding);
-        if (branding?.displayName) {
-          document.title = branding.displayName;
-        }
+        applyChrome(branding ?? fromConfig);
       } catch (error) {
         if ((error as { name?: string }).name === 'AbortError') return;
       }
