@@ -63,10 +63,7 @@ export default async function RootLayout({
     <html lang='en' suppressHydrationWarning>
       <head>
         {theme ? <style nonce={nonce}>{theme}</style> : null}
-        {branding?.logoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <link rel='icon' href={branding.logoUrl} />
-        ) : null}
+        {branding?.logoUrl ? <link rel='icon' href={branding.logoUrl} /> : null}
         <Script id='init' nonce={nonce} strategy='afterInteractive'>
           {`console.log("Nonce is attached securely!")`}
         </Script>
