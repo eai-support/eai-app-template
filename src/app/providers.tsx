@@ -5,6 +5,7 @@ import { SessionProvider } from 'next-auth/react';
 import { DemoProvider } from '@enterpriseaigroup/demo';
 import type { EAIConfig } from '@enterpriseaigroup/core';
 
+import { TenantBranding } from '@/components/tenant-branding';
 import { WorkspaceGate } from '@/components/workspace/workspace-gate';
 
 interface ProvidersProps {
@@ -37,7 +38,17 @@ export function Providers({ children, tenants, groupMode }: ProvidersProps) {
         tenants={tenants}
         runtimeConfigEndpoint={RUNTIME_CONFIG_ENDPOINT}
       >
-        {groupMode ? <WorkspaceGate>{children}</WorkspaceGate> : children}
+        {groupMode ? (
+          <WorkspaceGate>
+            <TenantBranding />
+            {children}
+          </WorkspaceGate>
+        ) : (
+          <>
+            <TenantBranding />
+            {children}
+          </>
+        )}
       </DemoProvider>
     </SessionProvider>
   );
