@@ -18,6 +18,8 @@ export const revalidate = 0;
 
 import type { RuntimeConfig } from '@enterpriseaigroup/core';
 
+import { loadWorkspaceBranding } from '@/lib/workspace-branding-load';
+
 /**
  * Reads tenant keys from TENANT_KEYS env var (comma-separated, e.g. "template,other").
  * Falls back to 'template' when not set.
@@ -28,7 +30,7 @@ function getTenantKeys(): string[] {
   return raw.split(',').map((k) => k.trim()).filter(Boolean);
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const tenantKeys = getTenantKeys();
 
   const tenants: RuntimeConfig['tenants'] = {};
@@ -40,8 +42,15 @@ export async function GET() {
     };
   }
 
-  const config: RuntimeConfig = {
+  const basePath = (process.env.APP_BASE_PATH ?? process.env.NEXT_PUBLIC_APP_BASE_PATH ?? '').replace(
+    /\/+$/,
+    '',
+  );
+  const branding = await loadWorkspaceBranding(request.headers, basePath);
+
+  const config: RuntimeConfig & { branding?: typeof branding } = {
     tenants,
+    ...(branding ? { branding } : {}),
   };
 
   return Response.json(config, {
