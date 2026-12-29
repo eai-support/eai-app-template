@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import type { Metadata } from 'next';
-import { Geist } from 'next/font/google';
+import { Geist, Geist_Mono } from 'next/font/google';
 import { headers } from 'next/headers';
 import Script from 'next/script';
 
@@ -14,6 +14,11 @@ import { isGroupTenantMode } from '@/lib/platform/tenant-mode';
 // Fonts
 const geistSans = Geist({
   variable: '--font-geist-sans',
+  subsets: ['latin'],
+});
+
+const geistMono = Geist_Mono({
+  variable: '--font-geist-mono',
   subsets: ['latin'],
 });
 
@@ -37,7 +42,9 @@ export default async function RootLayout({
           {`console.log("Nonce is attached securely!")`}
         </Script>
       </head>
-      <body className={`${geistSans.variable} antialiased`}>
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      >
         <Providers tenants={tenantConfigs} groupMode={isGroupTenantMode()}>
           {children}
         </Providers>

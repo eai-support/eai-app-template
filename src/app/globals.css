@@ -6,11 +6,11 @@
 @layer base {
   * {
     @apply border-border box-border;
-    font-family: 'Geist', sans-serif;
   }
 
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-geist-sans), system-ui, sans-serif;
     font-size: 16px;
   }
 
